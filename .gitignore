@@ -1,0 +1,23 @@
+# Runtime state, user packages and local builds never belong in source control.
+/dist/
+/ModSync/*
+!/ModSync/WingSync.gd
+!/ModSync/LiveMods.gd
+!/ModSync/Install.cmd
+!/ModSync/Play.cmd
+!/ModSync/Uninstall.cmd
+*.exe
+*.pdb
+*.log
+*.ndivmods
+*.zip
+*.pck
+*.cfg
+*.cache
+*.part
+*.pending
+*.original
+*.reply
+*.writing
+.vs/
+.vscode/
