@@ -26,15 +26,31 @@ Live loading supports JSON-only callsigns, guns, shields and custom mission data
 
 ## Sync with friends
 
-**Host** — Open **F8 → Host sharing**, enable sharing and select the mod IDs you have permission to distribute. Save and host normally. Only active data mods are listed. Players must supply matching local copies for entries without transferable files, including the game's bundled examples.
+Use **v0.2.0 on both PCs**. The direct sync protocol changed to support reviewing mods before download.
 
-**Guest** — With Wing Sync installed, use **MULTIPLAYER → JOIN WING**. If a compatible host responds, the helper checks the contents and order. It can load additions immediately or restart NDIV and retry the original direct connection when required. A host without the service falls back to the regular join flow. Relay connections skip auto-sync.
+**Host** — Open **F8 → Host sharing**, enable sharing and select the mod IDs you have permission to distribute. Save and host normally. Active data mods are listed, along with approved TSF Builder mods. Players must supply matching copies of local-only entries, including the game's bundled examples.
+
+**Guest** — Go to **MULTIPLAYER → JOIN WING**. Pick the flow that fits your loadout.
+
+| Button | What happens |
+| --- | --- |
+| **Sync Mod** | Open the host list from a room row or the direct address box. Confirm to prepare mods and stay offline. Pick a machine in **SETTINGS → TSF MODEL** or **HANGAR → LOADOUT → MACHINE**, then use **JOIN**. |
+| **JOIN** | If changes are needed, review them and choose **Sync & Join**. NDIV connects after sync. Matching setups can join directly. |
+| **Cancel** | Close the preview without requesting mod files, changing your setup or joining. |
+
+The preview shows names, IDs, versions, package sizes, load order, replacements, temporary removals and the download total. A missing local-only entry blocks confirmation. The direct transfer requests only missing files after approval and stops if the host manifest changes between requests. Only the sync service's list is shown. Unshared cosmetics are excluded.
+
+Supported JSON additions can load live. New **[TSF]** machine packs, changes to startup mods and other assets can trigger one automatic restart. NDIV's loading screen will appear. A restart in **Sync Mod** mode returns you to the menu. **Sync & Join** retries the original direct connection. A host without the service falls back to regular joining only when you choose **JOIN**. Relay connections skip synchronization.
+
+TSF Builder mods must contain paired `tsf/<id>/tsf.json` and `tsf/<id>/<id>.glb` files with embedded model resources. Direct transfers are limited to 128 mods, 256 MiB compressed and 512 MiB expanded. Use only trusted mods. File validation cannot guarantee that a model or its gameplay data will work.
 
 **Network and trust.** Share only with trusted players. The host service listens on IPv4 TCP 17779 while hosting. This separate channel is unencrypted and unauthenticated. Anyone who can reach the port can read the list and fetch approved files, even when the room has a password. Use a private network or restrict access to friends. The helper does not configure routers or firewalls. Content hashes detect differences but cannot authenticate a host. Room passwords stay out of the mod packages. An automatic restart passes the original join request to local child processes through their environment.
 
-If the host cannot run the service, `NDIV-ModSync.exe` can export a data-only `.ndivmods` package. The host can share a direct HTTPS URL with a checksum. Guests can map that original host address to the link in `ModSync\Data\sources.txt`, one `hostname=HTTPS_URL` entry per line. The helper does not upload files.
+For optional static hosting, `NDIV-ModSync.exe` can export a `.ndivmods` package. Set one `hostname=HTTPS_URL` entry per line in `ModSync\Data\sources.txt`. Use a direct URL with a checksum and HTTP byte-range support. The in-game preview requests the header first. When changes are approved, this method fetches the entire package. The helper does not upload files.
 
 ## Storage and recovery
+
+Live session layers revert after returning to the offline menu. Before joining, use **F8 → Reset session** to undo a prepared live setup. A restart-based session keeps the new selection until you quit **NDIV completely**. Avoid changing the startup mod list while it is active. If you use a custom machine, switch back to a locally available machine before exiting. Wing Sync restores mod files and load order. It does not roll back saved loadouts or progress.
 
 Wing Sync keeps its own preferences, permissions, downloads and recovery journals in `ModSync\Data`. Do not share that folder. A restart-based session can temporarily switch ZIPs in the game's `mods` directory and its mod selection in `settings.cfg`. After NDIV exits, allow a few seconds for restoration.
 
@@ -42,7 +58,7 @@ If a session is interrupted, close NDIV and open `ModSync\NDIV-ModSync.exe` → 
 
 ## Build and checks
 
-On Windows x64 run `Source\build.cmd` from the repository. It uses the .NET Framework C# compiler and writes `ModSync\NDIV-ModSync.exe`. Run `Source\package.ps1 -Version 0.1.0` in PowerShell to build a release under `dist`. Use a new version or archive the previous ZIP first.
+On Windows x64 run `Source\build.cmd` from the repository. It uses the .NET Framework C# compiler and writes `ModSync\NDIV-ModSync.exe`. Run `Source\package.ps1 -Version 0.2.0` in PowerShell to build a release under `dist`. Use a new version or archive the previous ZIP first.
 
 For the isolated tests, run `Source\build.cmd tests "PATH_TO_EMPTY_TEST_FOLDER"`, then run `SyncTests.exe run` from that folder with NDIV closed. Fixtures remain in the chosen folder. An optional second argument points to a local game directory to check the example-mod exclusion.
 

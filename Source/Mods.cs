@@ -56,6 +56,7 @@ namespace WingSync {
     [DataContract]
     internal class Metadata {
         [DataMember] public string id {get;set;}
+        [DataMember] public string name {get;set;}
         [DataMember] public string version {get;set;}
         [DataMember] public string game_version {get;set;}
     }
@@ -63,21 +64,25 @@ namespace WingSync {
     [DataContract]
     internal class Item {
         [DataMember] public string id, version, digest;
+        [DataMember] public string title;
         [DataMember] public bool data;
+        [DataMember] public bool tsf;
         [DataMember] public int size;
         public byte[] Payload;
         public string PathOnDisk;
         public bool CanSend;
         public void Validate() {
+            Check.That(title==null || title.Length<=140 && !title.Any(c=>Char.IsControl(c) || Char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format),"Invalid mod name.");
             Check.That(Check.Id(id) && Check.Digest(digest) && !String.IsNullOrEmpty(version)
-                && version.Length <= 100 && !version.Any(Char.IsControl)
+                && version.Length <= 100 && !version.Any(c=>Char.IsControl(c) || Char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format)
                 && size >= 0 && size <= Check.MaxPack, "Invalid mod ID, version, size or checksum.");
             Check.That(size == 0 || id != "example_callsigns", "Bundled examples cannot be shared.");
         }
         public bool Same(Item other) {
-            return other != null && id == other.id && version == other.version && digest == other.digest && data == other.data;
+            return other != null && id == other.id && version == other.version && digest == other.digest && data == other.data && tsf==other.tsf
+                && (title==null || title==other.title);
         }
-        public override string ToString() { return id + "  v" + version; }
+        public override string ToString() { return (String.IsNullOrEmpty(title)||title==id?id:title+" ("+id+")") + "  v" + version + (tsf?"   [TSF]":""); }
     }
 
     // Read individual entries only. Archive names never become destination paths.
@@ -113,6 +118,7 @@ namespace WingSync {
         private static bool Transferable(string name, string id) {
             return name == "mod.json" || name == "README.txt" || name == "CHANGELOG.txt"
                 || (name.StartsWith("data/",StringComparison.Ordinal) && name.EndsWith(".json",StringComparison.Ordinal))
+                || Regex.IsMatch(name,@"\Atsf/([a-z0-9_]{1,96})/(tsf\.json|\1\.glb)\z")
                 || (name.StartsWith("assets/mods/" + id + "/",StringComparison.Ordinal)
                     && Regex.IsMatch(name, @"\.(wav|ogg|mp3)\z",RegexOptions.IgnoreCase));
         }
@@ -131,7 +137,8 @@ namespace WingSync {
             var meta = Check.Decode<Metadata>(metadata.Take(3).SequenceEqual(new byte[]{239,187,191})
                 ? metadata.Skip(3).ToArray() : metadata);
             Check.That(meta != null && Check.Id(meta.id),"Invalid ID in mod.json.");
-            var item = new Item { id = meta.id, version = meta.version, data = files.Any(f=>f.name.StartsWith("data/",StringComparison.OrdinalIgnoreCase)) };
+            var item = new Item { id = meta.id, title=meta.name, version = meta.version, data = files.Any(f=>f.name.StartsWith("data/",StringComparison.OrdinalIgnoreCase)),
+                tsf=files.Any(f=>Regex.IsMatch(f.name,@"\Atsf/[a-z0-9_]{1,96}/tsf\.json\z")) };
             if (!full) return item;
             Check.That(total <= budget, "Selected mods exceed 512 MiB uncompressed.");
             budget -= total;
@@ -139,6 +146,11 @@ namespace WingSync {
                 item.id + " does not target NDIV 0.7.9.");
             item.CanSend = item.id != "example_callsigns" && item.id != "example_equipment"
                 && files.All(f=>Transferable(f.name,item.id));
+            foreach (var f in files.Where(f=>f.name.StartsWith("tsf/",StringComparison.Ordinal))) {
+                var parts=f.name.Split('/');
+                if(parts.Length!=3 || !names.Contains("tsf/"+parts[1]+"/tsf.json") ||
+                   !names.Contains("tsf/"+parts[1]+"/"+parts[1]+".glb")) item.CanSend=false;
+            }
             Check.That(!incoming || item.CanSend, "Unsupported files in mod · " + item.id);
             // Stable content hash: ignore container format, compression level and timestamps.
             using (var index = new MemoryStream())
@@ -148,6 +160,7 @@ namespace WingSync {
                 using (var zip = write ? new ZipArchive(output,ZipArchiveMode.Create,true) : null) {
                     foreach (Entry e in files.OrderBy(x=>x.name,StringComparer.Ordinal)) {
                         byte[] b = e == manifest ? metadata : e.Bytes(Check.MaxExpanded);
+                        if(write && e.name.EndsWith(".glb",StringComparison.Ordinal)) ValidateModel(b);
                         writer.Write(e.name);
                         writer.Write(b.Length);
                         writer.Write(Check.Hash(b));
@@ -164,6 +177,22 @@ namespace WingSync {
                 item.Validate();
                 return item;
             }
+        }
+        [DataContract]
+        private class GlbRoot {
+            [DataMember] public GlbSource[] buffers {get;set;}
+            [DataMember] public GlbSource[] images {get;set;}
+        }
+        [DataContract]
+        private class GlbSource { [DataMember] public string uri {get;set;} }
+        private static void ValidateModel(byte[] bytes) {
+            Check.That(bytes.Length>=24 && BitConverter.ToUInt32(bytes,0)==0x46546c67 && BitConverter.ToUInt32(bytes,4)==2
+                && BitConverter.ToUInt32(bytes,8)==bytes.Length && BitConverter.ToUInt32(bytes,16)==0x4e4f534a,"Expected a TSF Builder GLB 2.0 file.");
+            int n=BitConverter.ToInt32(bytes,12);
+            Check.That(n>0 && n<=bytes.Length-20 && n<=16*Check.MiB,"Invalid GLB metadata length.");
+            var json=Check.Decode<GlbRoot>(bytes.Skip(20).Take(n).ToArray());
+            Check.That(json!=null && (json.buffers??new GlbSource[0]).Concat(json.images??new GlbSource[0])
+                .All(x=>x!=null && x.uri==null),"TSF models must embed all buffers and images.");
         }
         private static Item Archive(Stream stream, bool full, bool pack, bool incoming, ref long budget) {
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read, true)) {

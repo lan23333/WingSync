@@ -107,7 +107,7 @@ namespace WingSync {
             var seen = new HashSet<string>();
             long sum=0;
             foreach (Item m in mods) {
-                Check.That(m!=null && (all || m.data),"Invalid multiplayer manifest.");
+                Check.That(m!=null && (all || m.data || m.tsf),"Invalid multiplayer manifest.");
                 m.Validate();
                 Check.That(seen.Add(m.id),"The host list has duplicate IDs.");
                 sum+=m.size;
@@ -115,7 +115,7 @@ namespace WingSync {
             Check.That(sum<=Check.MaxPack,"Combined package exceeds 256 MiB.");
         }
         public string Describe() {
-            string s=all ? "Enabled mods" : "Required data mods";
+            string s=all ? "Enabled mods" : "Data and TSF mods";
             return s + "  ·  "+mods.Length+"\r\n" + (mods.Length==0 ? "The host has no mods in this category." :
                 String.Join("\r\n",mods.Select((m,i)=> (i+1)+".  "+m + (m.size==0?"    Local only":"    "+Math.Ceiling(m.size/1024.0)+" KB"))));
         }
@@ -148,9 +148,12 @@ namespace WingSync {
         public Record journal;
         public Catalog catalog;
         public List<Item> needed=new List<Item>();
+        public bool blocked;
+        public string[] startup;
+        public bool Matches {get {return !blocked && journal.install.Length==0 && journal.before.Active.SequenceEqual(journal.after.Active);}}
         public List<string> details=new List<string>();
         public string Describe() {
-            return (catalog.all ? "All host mods" : "Host data mods with local cosmetics") + "  ·  "+catalog.mods.Length+"\r\n"
+            return (catalog.all ? "All host mods" : "Host data and TSF mods with local cosmetics") + "  ·  "+catalog.mods.Length+"\r\n"
                 + (details.Count==0?"No changes needed.":String.Join("\r\n",details));
         }
     }
@@ -181,7 +184,7 @@ namespace WingSync {
             long budget=Check.MaxExpanded;
             foreach(string id in active ?? prefs.Active) {
                 Check.That(local.ContainsKey(id),"Missing enabled mod · " + id);
-                if(!all && !local[id].data) continue;
+                if(!all && !local[id].data && !local[id].tsf) continue;
                 var item=Mods.Local(local[id].PathOnDisk,true,send,ref budget);
                 Check.That(item.id==id, "A mod changed during the scan. Try again.");
                 items.Add(item);
@@ -190,13 +193,13 @@ namespace WingSync {
             cat.Validate();
             return cat;
         }
-        public Plan Compare(Catalog cat) {
+        public Plan Compare(Catalog cat,bool preview=false) {
             cat.Validate();
             Check.That(!Pending, "Restore the previous setup before joining again.");
             var local=Mods.Scan(Dir);
             var prefs=new Config(Settings);
             var before=prefs.Current;
-            var plan=new Plan{catalog=cat};
+            var plan=new Plan{catalog=cat,startup=before.Active.Where(id=>local.ContainsKey(id) && (local[id].data || local[id].tsf)).ToArray()};
             var jobs=new List<Install>();
             var wanted=cat.mods.Select(m=>m.id).ToList();
             var keep=before.Active.Where(id=>!cat.all && local.ContainsKey(id) && !local[id].data && !wanted.Contains(id)).ToArray();
@@ -206,6 +209,11 @@ namespace WingSync {
                 local.TryGetValue(item.id,out existing);
                 if(existing!=null && item.Same(Mods.Local(existing.PathOnDisk,true,false,ref budget))) {
                     plan.details.Add((before.enabled.Contains(item.id)?"Match    ":"Enable    ")+item);
+                    continue;
+                }
+                if(item.size==0 && preview) {
+                    plan.blocked=true;
+                    plan.details.Add("Missing local copy    "+item);
                     continue;
                 }
                 Check.That(item.size>0, "Install the exact version of "+item+" locally. This mod is available only as a local match.");
@@ -218,11 +226,13 @@ namespace WingSync {
                     Check.Plain(cache);
                     Check.That(item.Same(Mods.Local(cache,true,false,ref budget)), "Cache verification failed for "+cache);
                 } else plan.needed.Add(item);
-                plan.details.Add((cached?"Use cache    ":"Install    ")+item+(existing==null?"":"    Back up local v"+existing.version));
+                plan.details.Add((cached?"Use cache    ":"Install    ")+item+(existing==null?"":"    Back up and replace local v"+existing.version));
             }
-            foreach(var id in before.Active.Except(wanted).Except(keep)) plan.details.Add("Temporarily disable    "+id);
-            var enabled=keep.Concat(wanted).ToArray();
+            foreach(var id in before.Active.Except(wanted).Except(keep))
+                plan.details.Add("Temporarily disable    "+(local.ContainsKey(id)?local[id].ToString():id));
+            var enabled=before.Active.Where(x=>!keep.Contains(x)).SequenceEqual(wanted)?before.Active:keep.Concat(wanted).ToArray();
             var after=new Selection{enabled=enabled,order=enabled.Union(before.order).ToArray()};
+            if(before.Active.SequenceEqual(enabled)) after=before;
             if(!before.order.SequenceEqual(after.order)) plan.details.Add("Use the host's load order.");
             plan.journal=new Record{key=Guid.NewGuid().ToString("N"),before=before,after=after,install=jobs.ToArray(),addedSection=!prefs.HasModsSection};
             plan.journal.Validate();
@@ -238,12 +248,26 @@ namespace WingSync {
             long budget=Check.MaxExpanded;
             Check.That(File.Exists(path) && Mods.Local(path,true,false,ref budget).digest==job.digest, "File changed. Left in place at "+path);
         }
-        public void Apply(Plan plan) {
-            EnsureStopped();
+        public Plan Review(byte[] header,Action<Plan> approve) {
+            var catalog=Check.Decode<Catalog>(header);
+            Check.That(catalog!=null && !catalog.all,"Automatic sync requires a data and TSF manifest.");
+            var plan=Compare(catalog,true);
+            approve(plan);
+            Check.That(!plan.blocked,"A local-only mod is missing.");
+            return plan;
+        }
+        public void Recheck(Plan plan) {
+            Check.That(!plan.blocked,"A local-only mod is missing.");
             var fresh=Compare(plan.catalog);
             var r=plan.journal;
             Check.That(fresh.journal.addedSection==r.addedSection && fresh.journal.before.Same(r.before) && Check.Encode(fresh.journal.install).SequenceEqual(Check.Encode(r.install))
-                && fresh.journal.after.Same(r.after),"Your setup changed. Preview again.");
+                && fresh.journal.after.Same(r.after) && fresh.details.SequenceEqual(plan.details)
+                && fresh.startup.SequenceEqual(plan.startup),"Your setup changed. Preview again.");
+        }
+        public void Apply(Plan plan) {
+            EnsureStopped();
+            Recheck(plan);
+            var r=plan.journal;
             Directory.CreateDirectory(State);
             Check.Plain(State);
             foreach(var job in r.install) {

@@ -15,10 +15,11 @@ namespace WingSync {
     // It has no filename, upload, login, or remote command protocol.
     internal static class Transfer {
         public const int Port=17779;
-        private static readonly byte[] Hello=Check.Utf8.GetBytes("NDIV-MODS-GET-1\n");
+        private static readonly byte[] Hello=Check.Utf8.GetBytes("NDIV-MODS-ASK-2\n");
         public static void Serve(Catalog cat,TcpListener listener,Func<bool> running) {
-            byte[] blob;
-            using(var ms=new MemoryStream()) {Package.Write(ms,cat); blob=ms.ToArray();}
+            cat.Validate();
+            byte[] header=Check.Encode(cat);
+            Check.That(header.Length<=128*1024,"Manifest too large.");
             var slots=new SemaphoreSlim(4);
             try {
                 while(running()) {
@@ -30,10 +31,18 @@ namespace WingSync {
                                 client.ReceiveTimeout=4000; client.SendTimeout=10000;
                                 using(var stream=client.GetStream()) {
                                     if(!Check.Read(stream,Hello.Length,Hello.Length).SequenceEqual(Hello)) return;
-                                    byte[] len=BitConverter.GetBytes(blob.Length);
+                                    byte[] len=BitConverter.GetBytes(header.Length);
                                     stream.Write(len,0,len.Length);
-                                    for(int i=0;i<blob.Length && running();i+=65536)
-                                        stream.Write(blob,i,Math.Min(65536,blob.Length-i));
+                                    stream.Write(header,0,header.Length);
+                                    // A preview closes here. Only an approved second request selects files.
+                                    var request=Check.Read(stream,cat.mods.Length,Check.MaxCount);
+                                    for(int j=0;j<request.Length;j++) {
+                                        if(request[j]==0) continue;
+                                        byte[] blob=cat.mods[j].Payload;
+                                        if(request[j]!=1 || blob==null || cat.mods[j].size!=blob.Length) return;
+                                        for(int i=0;i<blob.Length && running();i+=65536)
+                                            stream.Write(blob,i,Math.Min(65536,blob.Length-i));
+                                    }
                                 }
                             }
                         } catch(IOException) {} catch(SocketException) {} catch(ObjectDisposedException) {}
@@ -42,23 +51,40 @@ namespace WingSync {
                 }
             } finally {listener.Stop();}
         }
-        public static Plan Fetch(string host,int port,Session session) {
+        static byte[] Request(string host,int port,byte[] approved,Plan plan) {
             IPAddress addr;
             bool ip=IPAddress.TryParse(host,out addr);
             using(var client=new TcpClient(ip?addr.AddressFamily:AddressFamily.InterNetwork)) {
-                var connect=client.BeginConnect(host,port,null,null);
-                using(var handle=connect.AsyncWaitHandle) {
-                    if(!handle.WaitOne(2300)) return null;
-                    client.EndConnect(connect);
-                }
+                try {
+                    var connect=client.BeginConnect(host,port,null,null);
+                    using(var handle=connect.AsyncWaitHandle) {
+                        if(!handle.WaitOne(2300)) return null;
+                        client.EndConnect(connect);
+                    }
+                } catch(SocketException) {return null;}
                 client.ReceiveTimeout=12000;client.SendTimeout=4000;
                 using(var stream=client.GetStream()) {
                     stream.Write(Hello,0,Hello.Length);
                     int size=BitConverter.ToInt32(Check.Read(stream,4,4),0);
-                    var bytes=Check.Read(stream,size,Check.MaxPack+128*1024+16);
-                    using(var ms=new MemoryStream(bytes,false)) return Package.Read(ms,session,t=>{},true);
+                    var bytes=Check.Read(stream,size,128*1024);
+                    if(approved==null) return bytes;
+                    Check.That(bytes.SequenceEqual(approved),"Host mods changed. Review the list again.");
+                    var request=plan.catalog.mods.Select(x=>(byte)(plan.needed.Contains(x)?1:0)).ToArray();
+                    stream.Write(request,0,request.Length);
+                    long budget=Check.MaxExpanded;
+                    foreach(var item in plan.needed)
+                        item.Payload=Mods.Verified(item,Check.Read(stream,item.size,Check.MaxPack),ref budget);
+                    return bytes;
                 }
             }
+        }
+        public static Plan Fetch(string host,int port,Session session,Action<Plan> approve) {
+            var header=Request(host,port,null,null);
+            if(header==null) return null;
+            var plan=session.Review(header,approve);
+            if(plan.needed.Count>0)
+                Check.That(Request(host,port,header,plan)!=null,"Host disconnected. Sync canceled.");
+            return plan;
         }
     }
 
@@ -73,14 +99,18 @@ namespace WingSync {
             Check.That(items.All(Check.Id) && items.Distinct().Count()==items.Length,"Invalid list of loaded mods.");
             return items;
         }
-        internal static LiveEntry[] StageLive(Session session,Plan plan,string[] current,string prefix) {
-            var local=Mods.Scan(session.Dir);
-            string[] active=plan.journal.before.Active.Where(x=>local.ContainsKey(x) && local[x].data).ToArray();
+        static bool CanStage(Plan plan,string[] current) {
+            var active=plan.startup;
             var target=plan.catalog.mods;
-            if(!active.SequenceEqual(current) || !target.Take(active.Length).Select(m=>m.id).SequenceEqual(active)
-               || plan.journal.install.Any(i=>active.Contains(i.id)) || target.Length-active.Length>32) return null;
+            return !target.Skip(active.Length).Any(m=>m.tsf) && active.SequenceEqual(current) &&
+                target.Take(active.Length).Select(m=>m.id).SequenceEqual(active) &&
+                !plan.journal.install.Any(i=>active.Contains(i.id)) && target.Length-active.Length<=32;
+        }
+        internal static LiveEntry[] StageLive(Session session,Plan plan,string[] current,string prefix) {
+            if(!CanStage(plan,current)) return null;
+            var local=Mods.Scan(session.Dir);
             var pending=new List<LiveEntry>();
-            foreach(var m in target.Skip(active.Length)) {
+            foreach(var m in plan.catalog.mods.Skip(current.Length)) {
                 var job=plan.journal.install.FirstOrDefault(i=>i.id==m.id);
                 string path="";
                 if(job==null) path=local[m.id].PathOnDisk.Replace('\\','/');
@@ -97,10 +127,40 @@ namespace WingSync {
         static string Data {get{return Path.Combine(Home,"Data");}}
         public static string Settings {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Godot\app_userdata\NDIV\settings.cfg");}}
         static string ReplyFile(string token) {return Path.Combine(Data,"wing-"+token);}
-        static void Reply(string token,string value) {
+        static void Reply(string token,string value,string suffix=".reply") {
             string path=ReplyFile(token);
             Check.WriteNew(path+".writing",Check.Utf8.GetBytes(value));
-            File.Move(path+".writing",path+".reply");
+            File.Move(path+".writing",path+suffix);
+        }
+        [DataContract]
+        internal class Preview {
+            [DataMember] public bool blocked;
+            [DataMember] public string[] lines;
+            [DataMember] public int[] sizes;
+            [DataMember] public long download;
+            [DataMember] public bool restart;
+        }
+        static void Review(Plan plan,Process game,string token,bool force,bool web,string[] current) {
+            bool matches=plan.Matches && plan.startup.SequenceEqual(current);
+            if(!force && matches) return;
+            string path=ReplyFile(token);
+            var preview=new Preview {
+                blocked=plan.blocked,lines=plan.details.ToArray(),sizes=plan.catalog.mods.Select(m=>m.size).ToArray(),
+                download=web && !plan.Matches ? plan.catalog.mods.Sum(m=>(long)m.size) : plan.needed.Sum(m=>(long)m.size),
+                restart=!matches && !CanStage(plan,current)
+            };
+            Reply(token,Check.Utf8.GetString(Check.Encode(preview)),".preview");
+            try {
+                var watch=Stopwatch.StartNew();
+                while(!game.HasExited && watch.Elapsed.TotalSeconds<150) {
+                    if(File.Exists(path+".cancel")) break;
+                    if(!plan.blocked && File.Exists(path+".allow")) return;
+                    Thread.Sleep(75);
+                }
+                throw new OperationCanceledException();
+            } finally {
+                foreach(var ext in new[]{".preview",".allow",".cancel"}) if(File.Exists(path+ext)) File.Delete(path+ext);
+            }
         }
         internal static string Source(string path,string host) {
             if(!File.Exists(path)) return null;
@@ -122,6 +182,7 @@ namespace WingSync {
             foreach(Item m in cat.mods) {
                 if(!allowed.Contains(m.id)) {m.Payload=null; m.size=0;}
             }
+            cat.mods=cat.mods.Where(m=>m.data || m.size>0).ToArray();
         }
         static void Play(Session session,Plan plan,string resume,bool headless) {
             session.Apply(plan);
@@ -131,6 +192,7 @@ namespace WingSync {
                 };
                 // The join destination is the player's original selection, never package metadata.
                 start.EnvironmentVariables["NDIV_WING_RESUME"]=resume;
+                start.EnvironmentVariables["NDIV_WING_EXPECT"]=String.Join(",",plan.catalog.mods.Select(m=>m.id));
                 if(headless) start.Arguments="--headless --render-thread safe --quit-after 650";
                 using (var child=Process.Start(start)) {
                     start.EnvironmentVariables.Remove("NDIV_WING_RESUME");
@@ -182,22 +244,20 @@ namespace WingSync {
                         if(File.Exists(stop)) File.Delete(stop);
                         return 0;
                     }
-                    Check.That(args[0]=="--join" && args.Length==6 && !String.IsNullOrWhiteSpace(resume),"Invalid join request.");
+                    Check.That(args[0]=="--join" && args.Length==8 && !String.IsNullOrWhiteSpace(resume),"Invalid join request.");
                     string host=args[3];
                     Check.That(Uri.CheckHostName(host)!=UriHostNameType.Unknown && host.Length<=255,"Invalid host address.");
                     string src=Source(Path.Combine(Data,"sources.txt"),host);
-                    Plan plan;
-                    if(src!=null) plan=Package.Load(src,session,t=>{},true);
-                    else {
-                        try {plan=Transfer.Fetch(host,Transfer.Port,session);}
-                        catch(SocketException) {plan=null;}
-                    }
+                    var current=Ids(args[5]);
+                    Action<Plan> approve=p=>Review(p,game,token,args[6]=="prepare" || args[7]=="live",src!=null,current);
+                    Plan plan=src!=null?Package.Fetch(src,session,approve):Transfer.Fetch(host,Transfer.Port,session,approve);
                     if(plan==null) {Reply(token,"VANILLA");return 0;}
                     Check.That(!plan.catalog.all,"Automatic sync supports data mods only.");
-                    if(plan.journal.install.Length==0 && plan.journal.before.Active.SequenceEqual(plan.journal.after.Active)) {
+                    session.Recheck(plan);
+                    if(plan.Matches && plan.startup.SequenceEqual(current)) {
                         Reply(token,"MATCH");return 0;
                     }
-                    var staged=StageLive(session,plan,Ids(args[5]),ReplyFile(token));
+                    var staged=StageLive(session,plan,current,ReplyFile(token));
                     string response=staged==null?"RESTART":"LIVE "+Check.Utf8.GetString(Check.Encode(staged));
                     Reply(token,response);replied=true;
                     if(!WaitForExit(game,token)) return 0;
@@ -206,7 +266,7 @@ namespace WingSync {
                 }
             } catch(Exception e) {
                 try {
-                    if(!replied && token!=null) Reply(token,"ERROR "+e.Message);
+                    if(!replied && token!=null) Reply(token,e is OperationCanceledException?"CANCEL":"ERROR "+e.Message);
                     else File.WriteAllText(Path.Combine(Home,"last-error.txt"),DateTime.Now+" "+e.Message);
                 } catch(Exception) {}
                 return 1;

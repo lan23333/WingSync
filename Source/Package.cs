@@ -49,7 +49,7 @@ namespace WingSync {
             Check.That(uri.Fragment=="","Use an HTTPS link without a # fragment.");
             return uri.AbsoluteUri+"#sha256="+digest;
         }
-        private static byte[] Download(string url,Action<string> status) {
+        private static byte[] Download(string url,Action<string> status,int start=0,int count=0) {
             Uri uri=Link(url);
             string pin=uri.Fragment;
             Check.That(pin=="" || Regex.IsMatch(pin,@"\A#sha256=[a-fA-F0-9]{64}\z"),"Invalid link checksum.");
@@ -60,6 +60,7 @@ namespace WingSync {
                 req.UseDefaultCredentials=false;
                 req.Timeout=20000;
                 req.ReadWriteTimeout=20000;
+                if(count>0) req.AddRange(start,start+count-1);
                 using(var resp=(HttpWebResponse)req.GetResponse()) {
                     int code=(int)resp.StatusCode;
                     if(code==301 || code==302 || code==303 || code==307 || code==308) {
@@ -67,6 +68,12 @@ namespace WingSync {
                         Check.That(!String.IsNullOrEmpty(next),"Download redirect failed.");
                         uri=Link(new Uri(uri,next).AbsoluteUri);
                         continue;
+                    }
+                    if(count>0) {
+                        string range="bytes "+start+"-"+(start+count-1)+"/";
+                        Check.That(code==206 && resp.ContentLength==count && (resp.Headers["Content-Range"]??"").StartsWith(range,StringComparison.Ordinal),
+                            "The HTTPS host must support byte ranges for the preview.");
+                        using(var part=resp.GetResponseStream()) return Check.Read(part,count,MaxHeader);
                     }
                     Check.That(code==200 && resp.ContentLength<=MaxBytes,"Download failed or the file exceeds the size limit.");
                     using(var src=resp.GetResponseStream())
@@ -91,6 +98,21 @@ namespace WingSync {
                 }
             }
             throw new InvalidDataException("Too many redirects. Download the package manually.");
+        }
+        public static Plan Fetch(string source,Session session,Action<Plan> approve) {
+            var prefix=Download(source,t=>{},0,Magic.Length+4);
+            int length=BitConverter.ToInt32(prefix,Magic.Length);
+            Check.That(prefix.Take(Magic.Length).SequenceEqual(Magic) && length>0 && length<=MaxHeader,"Invalid package header.");
+            var header=Download(source,t=>{},prefix.Length,length);
+            var plan=session.Review(header,approve);
+            if(plan.Matches) return plan;
+            var bytes=Download(source,t=>{});
+            Check.That(bytes.Take(prefix.Length+length).SequenceEqual(prefix.Concat(header)),"Package changed. Review the list again.");
+            using(var ms=new MemoryStream(bytes,false)) {
+                var result=Read(ms,session,t=>{},true);
+                Check.That(result.details.SequenceEqual(plan.details) && result.journal.before.Same(plan.journal.before),"Local mods changed. Review again.");
+                return result;
+            }
         }
         public static Plan Load(string source,Session session,Action<string> status,bool preflight=false) {
             if(!preflight) Session.EnsureStopped();

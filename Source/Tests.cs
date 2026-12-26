@@ -40,16 +40,30 @@ namespace WingSync {
             Test(it.size==0 && it.id=="example_callsigns","built-in content is never transferred");
             return new Catalog {mods=new[]{it}};
         }
+        static byte[] Model(string json) {
+            var bytes=Check.Utf8.GetBytes(json.PadRight((json.Length+3)/4*4));
+            using(var ms=new MemoryStream())
+            using(var w=new BinaryWriter(ms)) {
+                w.Write(0x46546c67); w.Write(2); w.Write(20+bytes.Length);
+                w.Write(bytes.Length); w.Write(0x4e4f534a); w.Write(bytes);
+                return ms.ToArray();
+            }
+        }
         static int Main(string[] args) {
             if(args.Length<1) return 2;
             string root=AppDomain.CurrentDomain.BaseDirectory;
-            if(args[0]=="loop") {
+            if(args[0]=="loop" || args[0]=="loop-tsf" || args[0]=="loop-model") {
                 var example=Example(args[1]);
                 var fixture=Profile(root,"Local"+Guid.NewGuid().ToString("N"),"\"wing_test\"");
                 var folder=Child(fixture.Dir,"Synthetic");
                 Write(folder,"mod.json","{\"id\":\"wing_test\",\"name\":\"Wing Sample\",\"version\":\"1.0\",\"game_version\":\"0.7\"}");
-                Write(Child(Child(Child(folder,"data"),"equipment"),"shields"),"wing_sample.json",
+                if(args[0]!="loop-model") Write(Child(Child(Child(folder,"data"),"equipment"),"shields"),"wing_sample.json",
                     "{\"name\":\"WING TEST\",\"model\":\"res://assets/tsf/k89/k89_shield_tex.glb\",\"albedo\":\"res://assets/tsf/k89/k89_shield_albedo.png\",\"style\":\"plates\",\"plates\":4,\"about\":\"Local validation fixture\"}");
+                if(args[0]!="loop") {
+                    var tsfDir=Child(Child(folder,"tsf"),"wing_model");
+                    Write(tsfDir,"tsf.json","{\"id\":\"wing_model\",\"name\":\"Wing Test Model\",\"base\":\"f4\",\"model\":\"res://tsf/wing_model/wing_model.glb\"}");
+                    File.WriteAllBytes(Path.Combine(tsfDir,"wing_model.glb"),Model("{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"name\":\"JOINT_hips\"}]}"));
+                }
                 example.mods=example.mods.Concat(fixture.Host(false,true).mods).ToArray();
                 var local=new TcpListener(IPAddress.Loopback,Transfer.Port);
                 local.Start();
@@ -115,12 +129,63 @@ namespace WingSync {
             listener.Start();
             bool stop=false;
             var task=Task.Run(()=>Transfer.Serve(cat,listener,()=>!stop));
-            var got=Transfer.Fetch("127.0.0.1",((IPEndPoint)listener.LocalEndpoint).Port,guest);
+            int port=((IPEndPoint)listener.LocalEndpoint).Port;
+            bool canceled=false;
+            try {
+                Transfer.Fetch("127.0.0.1",port,guest,p=>{
+                    Test(p.catalog.mods.All(x=>x.Payload==null) && p.details[0].Contains("B (bravo)")
+                        && p.details[0].Contains("replace local v1") && p.details.Contains("Temporarily disable    MyMod (mine)  v1"),
+                        "manifest preview contains replacements and disabled mods before payload");
+                    throw new OperationCanceledException();
+                });
+            } catch(OperationCanceledException) {canceled=true;}
+            Test(canceled && original==File.ReadAllText(guest.Settings) && !Directory.Exists(guest.State),"cancel leaves setup and cache untouched");
+            var switched=new TcpListener(IPAddress.Loopback,0);
+            switched.Start();
+            var flip=Task.Run(()=>{
+                foreach(var snapshot in new[]{cat,new Catalog{mods=cat.mods.Reverse().ToArray()}}) {
+                    using(var peer=switched.AcceptTcpClient())
+                    using(var stream=peer.GetStream()) {
+                        peer.ReceiveTimeout=3000;
+                        Check.Read(stream,Check.Utf8.GetByteCount("NDIV-MODS-ASK-2\n"),32);
+                        var header=Check.Encode(snapshot);
+                        stream.Write(BitConverter.GetBytes(header.Length),0,4);
+                        stream.Write(header,0,header.Length);
+                        if(stream.ReadByte()!=-1) throw new Exception("Unexpected payload request");
+                    }
+                }
+            });
+            Reject(()=>Transfer.Fetch("127.0.0.1",((IPEndPoint)switched.LocalEndpoint).Port,guest,p=>{}),"changed host list after approval rejected");
+            Test(flip.Wait(5000),"no download request for changed host list");
+            switched.Stop();
+            var blocked=guest.Compare(host.Host(false,false),true);
+            Test(blocked.blocked && blocked.details[0].Contains("Missing local"),"local-only blocker visible in preview");
+            var got=Transfer.Fetch("127.0.0.1",port,guest,p=>Test(!p.blocked && p.needed.Count==2,"approve missing mods"));
             stop=true;
             task.Wait(3000);
             Test(got.needed.Count==2,"real loopback transfer and verification");
+            var mixed=Profile(run,"Mixed","\"bravo\", \"skin\", \"alpha\"");
+            Add(mixed,"skin","1","Skin",false);
+            Add(mixed,"bravo","3","B");
+            Add(mixed,"alpha","2","New A");
+            Test(mixed.Compare(cat).Matches,"unrelated cosmetics do not force a restart");
             Test(Bridge.StageLive(guest,got,new[]{"mine","bravo"},Path.Combine(run,"add"))==null,"startup mods cannot be removed live");
             var fresh=Profile(run,"Fresh","");
+            var mech=Profile(run,"Model","\"wing_model\"");
+            string model=Child(mech.Dir,"Test TSF");
+            Write(model,"mod.json","{\"id\":\"wing_model\",\"version\":\"1\",\"name\":\"Test machine\"}");
+            string tsf=Child(Child(model,"tsf"),"test_model");
+            Write(tsf,"tsf.json","{\"id\":\"test_model\"}");
+            string glb=Path.Combine(tsf,"test_model.glb");
+            File.WriteAllBytes(glb,Model("{\"asset\":{\"version\":\"2.0\"},\"scenes\":[{}]}"));
+            var machines=mech.Host(false,true);
+            var addMachine=Import(Blob(machines),fresh);
+            Test(machines.mods.Single().tsf && addMachine.needed.Single().title=="Test machine" &&
+                Bridge.StageLive(fresh,addMachine,new string[0],Path.Combine(run,"vehicle"))==null,"TSF Builder package staged for restart");
+            Bridge.LimitShare(machines,approved);
+            Test(machines.mods.Length==0,"unapproved optional machines excluded");
+            File.WriteAllBytes(glb,Model("{\"images\":[{\"uri\":\"external.png\"}]}"));
+            Reject(()=>mech.Host(false,true),"external model textures rejected");
             var staged=Bridge.StageLive(fresh,Import(pack,fresh),new string[0],Path.Combine(run,"add"));
             Test(staged.Length==2 && File.Exists(Path.Combine(run,"add-1.zip")),"stage additions outside game folder");
             Test(Bridge.Ids("ids:bravo,alpha").SequenceEqual(new[]{"bravo","alpha"}),"preserve live host load order");

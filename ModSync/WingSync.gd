@@ -19,6 +19,7 @@ var tick := 0
 var banner: Label
 var hide_after := 0
 var resume_info := ""
+var expected := ""
 var live
 var sheet: Window
 var rows: VBoxContainer
@@ -28,6 +29,10 @@ var joined_at := 0
 var share_dialog: ConfirmationDialog
 var share_rows: VBoxContainer
 var chinese := false
+var review: ConfirmationDialog
+var sync_only := false
+var prepared := []
+var saved_layers := []
 
 func _t(english: String, zh: String) -> String:
     return zh if chinese else english
@@ -51,6 +56,8 @@ func _switch_language():
 func _ready():
     process_mode = Node.PROCESS_MODE_ALWAYS
     resume_info = OS.get_environment(RESUME)
+    expected = OS.get_environment("NDIV_WING_EXPECT")
+    OS.unset_environment("NDIV_WING_EXPECT")
     OS.unset_environment(RESUME)
     OS.unset_environment(REQUEST)
     call_deferred("_install")
@@ -112,6 +119,7 @@ func _bind_menu():
         browser.connect("join_requested",original)
         return
     print("WingSync: JOIN WING ready")
+    _decorate()
     if not resume_info.is_empty():
         var data = JSON.parse_string(resume_info)
         resume_info = ""
@@ -122,13 +130,38 @@ func _bind_menu():
 func _resume(data: Dictionary):
     await get_tree().create_timer(1.0).timeout
     if not is_instance_valid(browser) or not original.is_valid(): return
-    if mods.safe_mode or str(mods.get("off_reason"))!="":
+    if mods.safe_mode or str(mods.get("off_reason"))!="" or not _check_startup():
         _notice(_t("Mods failed to load. Rejoin canceled.","游戏未正常加载 MOD，已停止重连。"),12)
+        return
+    if data.get("prepare",false):
+        data.clear()
+        _ready_to_choose()
         return
     _notice(_t("Host mods applied. Rejoining…","已应用房主 MOD，正在重新加入 …"))
     print("WingSync: resuming original join")
     original.call(data.host,int(data.port),str(data.get("password","")),str(data.get("label","")),0,null)
     data.clear()
+
+func _check_startup() -> bool:
+    var required:=expected.split(",",false)
+    var loaded:=PackedStringArray()
+    var machines:=PackedStringArray()
+    for item in mods.active:
+        if not required.has(item.id): continue
+        loaded.append(item.id)
+        for path in mods.files_of(item):
+            var file:=str(path).trim_prefix("res://")
+            if file.begins_with("tsf/") and file.ends_with("/tsf.json"):
+                machines.append(file.get_base_dir().get_file())
+    if loaded!=required: return false
+    if machines.is_empty(): return true
+    for info in ProjectSettings.get_global_class_list():
+        if str(info.get("class"))=="TsfCustom":
+            var available=load(info.path).ids()
+            for id in machines:
+                if not available.has(id): return false
+            return true
+    return false
 
 func _id() -> String:
     return Crypto.new().generate_random_bytes(16).hex_encode()
@@ -143,51 +176,229 @@ func _flag(id: String, suffix: String) -> bool:
     stream.close()
     return true
 
-func _reply(id: String) -> String:
-    var path := _file(id,"reply")
+func _reply(id: String,suffix:="reply") -> String:
+    var path := _file(id,suffix)
     if not FileAccess.file_exists(path): return ""
     var line := FileAccess.get_file_as_string(path)
     DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
     return line
 
-func _before_join(host: String,port: int,password: String,label: String,local_port: int,via):
+func _decorate():
+    var room_rows=browser.get("_rows")
+    if is_instance_valid(room_rows):
+        for row in room_rows.get_children():
+            if row is HBoxContainer and not row.is_queued_for_deletion(): _add_sync(row,false)
+    var direct=browser.get("_direct_box")
+    if is_instance_valid(direct): _add_sync(direct,true)
+
+func _add_sync(row: HBoxContainer,direct: bool):
+    var button=row.get_node_or_null("WingSyncPreview")
+    if button==null:
+        for native in row.get_children():
+            if not native is Button or native.text in ["","X","×"]: continue
+            var entry: Dictionary={}
+            if not direct:
+                for connection in native.pressed.get_connections():
+                    var bound=connection.callable.get_bound_arguments()
+                    if bound.size()==1 and bound[0] is Dictionary and bound[0].has("host") and bound[0].has("port"):
+                        entry=bound[0]
+                        break
+                if entry.is_empty(): continue
+            button=_button("",_prepare.bind(row,entry))
+            button.name="WingSyncPreview"
+            # Reuse the room name's spare space so the join controls still fit at 1280px.
+            if not direct:
+                for cell in row.get_children():
+                    if cell is VBoxContainer and cell.custom_minimum_size.x>=300:
+                        cell.custom_minimum_size.x-=92
+                        break
+            button.custom_minimum_size=Vector2(86,0)
+            button.add_theme_font_size_override("font_size",15)
+            row.add_child(button)
+            row.move_child(button,native.get_index())
+            break
+    if button==null: return
+    button.text=_t("Sync Mod","同步 MOD")
+    button.tooltip_text=_t("Review the host's mods and prepare your loadout before joining.","先查看房主 MOD，准备好机甲后再加入。")
+    button.disabled=not token.is_empty() or resumed or following or mods.safe_mode
+
+func _prepare(row: HBoxContainer,entry: Dictionary):
+    if not _idle(): return
+    var host: String=str(entry.get("host","")).strip_edges()
+    var port: int=int(entry.get("port",0))
+    if entry.is_empty():
+        var fields=[]
+        for field in row.get_children():
+            if field is LineEdit: fields.append(field.text.strip_edges())
+        if fields.size()!=2: return
+        host=fields[0]
+        port=int(fields[1])
+    elif not str(entry.get("via","")).is_empty():
+        _notice(_t("Sync Mod needs a direct host address.","同步需要房主的直连地址。"))
+        return
+    if host.is_empty() or port<1 or port>65535:
+        _notice(_t("Enter the host address and game port first.","请先填写房主地址和游戏端口。"))
+        return
+    _before_join(host,port,"",str(entry.get("name","")),0,null,true)
+
+func _ready_to_choose():
+    if is_instance_valid(browser) and browser.visible and browser.has_method("close"): browser.close()
+    _notice(_t("Mods ready. Choose SETTINGS → TSF MODEL or HANGAR → LOADOUT → MACHINE, then JOIN.","同步完成。可前往设置或机库选择机甲，选好后再加入房间。"),14)
+
+func _before_join(host: String,port: int,password: String,label: String,local_port: int,via,prepare:=false):
     if not token.is_empty() or not original.is_valid(): return
     var args := [host,port,password,label,local_port,via]
     if is_instance_valid(sheet): sheet.hide()
-    # A relay object is bound to a particular process. Never substitute the relay endpoint for the room.
-    if via!=null or resumed or mods.safe_mode or FileAccess.file_exists(base.path_join("Data/active.json")):
+    if not prepare and via==null and prepared==[host,port]:
+        following=true
+        joined_at=Time.get_ticks_msec()
+        prepared=[]
         original.callv(args)
+        return
+    # Never turn a request for the list into a gameplay connection.
+    if via!=null or resumed or mods.safe_mode or FileAccess.file_exists(base.path_join("Data/active.json")):
+        if prepare: _notice(_t("Sync unavailable for this session.","当前会话暂时无法同步。"))
+        else: original.callv(args)
         return
     if host.is_empty() or host.length()>255 or host.contains("/") or host.contains("\\") or host.contains('"'):
-        original.callv(args)
+        if prepare: _notice(_t("Invalid host address.","房主地址无效。"))
+        else: original.callv(args)
         return
     token = _id()
+    sync_only=prepare
     pending = args
-    deadline = Time.get_ticks_msec()+90000
-    _notice(_t("Checking host mods…","正在检查房主 MOD …"),90)
-    # No passwords in URLs, process arguments, settings, packages or log messages.
-    OS.set_environment(REQUEST,JSON.stringify({"v":1,"host":host,"port":port,"password":password,"label":label}))
+    deadline = Time.get_ticks_msec()+60000
+    _notice(_t("Reading the host's mod list…","正在读取房主的 MOD 清单 …"),60)
+    OS.set_environment(REQUEST,JSON.stringify({"v":1,"host":host,"port":port,"prepare":prepare,"password":"" if prepare else password,"label":label}))
     var ids := _active_ids(live.boot if live!=null else mods.active)
-    var pid := OS.create_process(worker,["--join",str(OS.get_process_id()),token,host,DisplayServer.get_name(),ids],false)
+    var overlays: bool = live!=null and not live.layers.is_empty()
+    var pid := OS.create_process(worker,["--join",str(OS.get_process_id()),token,host,DisplayServer.get_name(),ids,"prepare" if prepare else "join","live" if overlays else "clean"],false)
     OS.unset_environment(REQUEST)
-    if pid<=0: _continue_native("VANILLA")
+    if pid<=0: _continue_native(_t("ERROR Could not start Wing Sync.","ERROR 无法启动 Wing Sync。"))
+
+func _size(bytes: int) -> String:
+    if bytes>=1048576: return "%.2f MiB" % (bytes/1048576.0)
+    if bytes>=1024: return "%.1f KiB" % (bytes/1024.0)
+    return str(bytes)+" B"
+
+func _preview_text(data: Dictionary) -> String:
+    var lines:=PackedStringArray()
+    var sizes: Array=data.sizes
+    if sizes.is_empty(): lines.append(_t("The host has no shared mods.","房主没有需要同步的 MOD。"))
+    for i in data.lines.size():
+        var line: String=data.lines[i]
+        if chinese:
+            for pair in [["Match","已匹配"],["Enable","启用"],["Install","下载"],["Use cache","使用缓存"],["Missing local copy","缺少本地版本"],["Temporarily disable","临时停用"],["Use the host's load order.","按房主顺序加载。"]]:
+                if line.begins_with(pair[0]):
+                    line=pair[1]+line.trim_prefix(pair[0])
+                    break
+            line=line.replace("    Back up and replace local v","    备份并替换本地 v")
+        if i<sizes.size():
+            line=str(i+1)+".  "+line+"    ·    "+(_size(int(sizes[i])) if sizes[i]>0 else _t("Local only","仅本地匹配"))
+        lines.append(line)
+    if live!=null and not live.layers.is_empty():
+        lines.append(_t("Replace current session layers","将替换当前热加载的 MOD"))
+        for layer in live.layers: lines.append("    "+str(layer.meta.id)+"  v"+str(layer.meta.version))
+    return "\n\n".join(lines)
+
+func _preview(data: Dictionary):
+    banner.hide()
+    deadline=Time.get_ticks_msec()+155000
+    review=ConfirmationDialog.new()
+    review.title=_t("Wing Sync   /   Review host mods","Wing Sync   /   查看房主 MOD")
+    review.transient=true
+    review.exclusive=true
+    review.ok_button_text=_t("Sync Mod","同步 MOD") if sync_only else _t("Sync & Join","同步并加入")
+    review.cancel_button_text=_t("Cancel","取消")
+    add_child(review)
+    var box=VBoxContainer.new()
+    box.custom_minimum_size=Vector2(660,380)
+    box.add_theme_constant_override("separation",12)
+    review.add_child(box)
+    var heading=Label.new()
+    heading.text=str(data.sizes.size())+_t(" host mods    /    Download  "," 个房主 MOD    /    下载量  ")+_size(int(data.download))
+    heading.add_theme_font_size_override("font_size",21)
+    heading.add_theme_color_override("font_color",Color("F5C567"))
+    box.add_child(heading)
+    var list=RichTextLabel.new()
+    list.name="ModList"
+    list.bbcode_enabled=false
+    list.selection_enabled=true
+    list.size_flags_vertical=Control.SIZE_EXPAND_FILL
+    list.text=_preview_text(data)
+    box.add_child(list)
+    var hint=Label.new()
+    hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    if data.blocked:
+        hint.text=_t("A local-only mod is missing or has a different version. Install the matching files before syncing.","仅限本地匹配的 MOD 缺失或版本不同。请先安装对应版本。")
+        review.get_ok_button().disabled=true
+    else:
+        hint.text=_t("Continue only if you trust this host. ","请仅同步可信房主的文件。")
+        hint.text+=_t("NDIV will restart automatically. ","游戏将自动重启。") if data.restart else _t("NDIV restarts automatically if needed. ","必要时游戏会自动重启。")
+        hint.text+=_t("Stay in the menu to choose a machine.","同步后留在菜单选机。") if sync_only else _t("Then join this room.","随后加入房间。")
+    box.add_child(hint)
+    review.confirmed.connect(_decide.bind(not data.blocked))
+    review.canceled.connect(_decide.bind(false))
+    review.close_requested.connect(_decide.bind(false))
+    if DisplayServer.get_name()=="headless": review.show()
+    else: review.popup_centered()
+
+func _dismiss():
+    if is_instance_valid(review):
+        review.hide()
+        review.queue_free()
+        review=null
+
+func _decide(accept: bool):
+    if not is_instance_valid(review) or token.is_empty(): return
+    _dismiss()
+    if not _flag(token,"allow" if accept else "cancel"):
+        _continue_native(_t("ERROR Cannot save the decision. Sync canceled.","ERROR 无法保存确认结果，已取消。"))
+        return
+    deadline=Time.get_ticks_msec()+(300000 if accept else 5000)
+    if accept: _notice(_t("Checking and applying mods…","正在校验并应用 MOD …"),300)
 
 func _continue_native(result: String):
     var args := pending
     pending = []
     token = ""
-    if result=="MATCH": _notice(_t("Mods match. Joining…","MOD 已匹配，正在加入 …"),3)
-    elif result=="LOADED": _notice(_t("Host mods loaded. Joining…","已实时加载房主 MOD，正在加入 …"),4)
-    elif result=="VANILLA": banner.hide()
-    else: _notice(result.trim_prefix("ERROR "),10)
+    _dismiss()
+    if result=="CANCEL":
+        _notice(_t("Sync canceled. No changes made.","已取消同步，未进行更改。"),3)
+        return
+    if result=="VANILLA":
+        if sync_only:
+            _notice(_t("Host sharing unavailable. Check TCP 17779 and the host's Wing Sync version.","房主未开启同步或无法连接，请检查版本和 TCP 17779。"))
+            return
+        banner.hide()
+    elif result in ["MATCH","LOADED"]:
+        if sync_only:
+            prepared=[args[0],args[1]]
+            _ready_to_choose()
+            return
+        prepared=[]
+        following=true
+        joined_at=Time.get_ticks_msec()
+        _notice(_t("Mods ready. Joining…","MOD 已就绪，正在加入 …"),4)
+    else:
+        _notice(result.trim_prefix("ERROR "),10)
+        return
     if is_instance_valid(browser) and original.is_valid(): original.callv(args)
+
+func _restore_layers() -> bool:
+    if live!=null and not live.apply(saved_layers): return false
+    saved_layers=[]
+    prepared=[]
+    following=false
+    return true
 
 func _active_ids(entries: Array) -> String:
     var ids := PackedStringArray()
     for m in entries:
         if not m is Dictionary: return "unsupported"
         for path in mods.files_of(m):
-            if str(path).trim_prefix("res://").begins_with("data/"):
+            var relative:=str(path).trim_prefix("res://")
+            if relative.begins_with("data/") or (relative.begins_with("tsf/") and relative.ends_with("/tsf.json")):
                 ids.append(str(m.id))
                 break
     return "ids:"+",".join(ids)
@@ -211,14 +422,26 @@ func _process(_dt):
     tick = now+150
     if banner.visible and now>hide_after: banner.hide()
     if not is_instance_valid(browser): _bind_menu()
+    if is_instance_valid(browser) and browser.visible: _decorate()
     if not token.is_empty():
         var result := _reply(token)
+        if result.is_empty() and not is_instance_valid(review):
+            var prompt:=_reply(token,"preview")
+            if not prompt.is_empty():
+                var data=JSON.parse_string(prompt)
+                if data is Dictionary: _preview(data)
+                else: _flag(token,"cancel")
+                return
+        if (result=="MATCH" or result=="RESTART" or result.begins_with("LIVE ")) and not _offline():
+            _flag(token,"done")
+            _continue_native(_t("ERROR Leave the current session before syncing.","ERROR 请先退出当前房间。"))
+            return
+        if live!=null and prepared.is_empty() and not following and (result=="MATCH" or result.begins_with("LIVE ")):
+            saved_layers=live.layers.duplicate()
         if result.begins_with("LIVE "):
             var items = JSON.parse_string(result.substr(5))
             if live!=null and items is Array and _offline() and live.remote(items,token):
                 _flag(token,"done")
-                following = true
-                joined_at = now
                 _continue_native("LOADED")
                 return
             result = "RESTART"
@@ -232,7 +455,7 @@ func _process(_dt):
                 return
             token = ""
             pending.clear()
-            _notice(_t("Applying host mods. NDIV will restart and rejoin automatically.","正在应用房主 MOD，游戏将自动重启并重新加入 …"))
+            _notice(_t("Restarting NDIV to apply mods. Choose your machine after restart.","游戏将自动重启，请在重启后选择机甲。") if sync_only else _t("Applying host mods. NDIV will restart and rejoin automatically.","正在应用房主 MOD，游戏将自动重启并重新加入 …"))
             print("WingSync: staging verified, restarting")
             set_process(false)
             await get_tree().create_timer(0.7).timeout
@@ -242,9 +465,8 @@ func _process(_dt):
         elif now>=deadline: _continue_native(_t("ERROR Sync timed out. Keeping your setup.","ERROR 同步超时，使用原配置。"))
     if not is_instance_valid(net): return
     var hosting := not _offline() and bool(net.is_host())
-    if following and _offline() and now-joined_at>8000 and is_instance_valid(browser):
-        if live.reset():
-            following=false
+    if following and token.is_empty() and _offline() and now-joined_at>8000 and is_instance_valid(browser):
+        if _restore_layers():
             _notice(_t("Session mods unloaded.","已卸载本次联机的临时 MOD。"),3)
         else:
             following=false
@@ -337,7 +559,9 @@ func _open_sheet():
                 _list_mods()))
         buttons.add_child(_button(_t("Reset session","卸载本次加载"),func():
             if _idle():
-                message.text=_t("Startup mods restored.","已恢复启动时的 MOD。") if live.reset() else live.fault
+                if not prepared.is_empty():
+                    message.text=_t("Previous session mods restored.","已恢复同步前的 MOD。") if _restore_layers() else live.fault
+                else: message.text=_t("Startup mods restored.","已恢复启动时的 MOD。") if live.reset() else live.fault
                 _list_mods()))
         buttons.add_child(_button(_t("Host sharing…","房主分享 …"),_sharing_options))
         var spacer=Control.new()
@@ -390,12 +614,16 @@ func _list_mods():
 func _toggle(item: Dictionary):
     if not _idle(): return
     if live.toggle(item):
+        prepared=[]
+        saved_layers=[]
         message.text=(_t("Loaded   ","已加载   ") if live.index(item.id)!=-1 else _t("Unloaded   ","已卸载   "))+str(item.name)
     else: message.text=live.fault
     _list_mods()
 
 func _shift(id: String, delta: int):
     if not _idle(): return
+    prepared=[]
+    saved_layers=[]
     message.text=_t("Order updated. Hover over a warning to see which mod takes priority.","顺序已更新。悬停在冲突项目上可查看生效的 MOD。") if live.move_layer(id,delta) else live.fault
     _list_mods()
 
@@ -415,7 +643,7 @@ func _sharing_options():
         share_dialog.add_child(stack)
         var note=Label.new()
         note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        note.text=_t("While you host, anyone who can reach TCP port 17779 can see your active data mods and download the files you select. Your room password does not protect these downloads. Only share files you have permission to distribute.","开房时自动公开已加载的数据 MOD 清单。勾选的可分享文件可被能连到此端口的人下载，不受房间密码保护。请只勾选有权分发的内容。关闭服务请取消第一项。")
+        note.text=_t("While you host, anyone who can reach TCP 17779 can see active data mods and approved TSF mods and download the files you select. Your room password does not protect downloads. Only share files you have permission to distribute.","开房期间自动公开已加载的数据 MOD 和获授权的机甲 MOD 清单。勾选的文件可被能连到 TCP 17779 的人下载，不受房间密码保护。请只勾选有权分发的内容。")
         stack.add_child(note)
         var scroll=ScrollContainer.new()
         scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
