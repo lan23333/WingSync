@@ -1,12 +1,12 @@
 # Wing Sync
 
-[Download for Windows x64](https://github.com/lan23333/WingSync/releases/latest) · [简体中文](README.zh-CN.md)
+[Releases (choose the matching game version)](https://github.com/lan23333/WingSync/releases) · [简体中文](README.zh-CN.md)
 
-An unofficial in-game mod manager for **Never Die in Vain 0.7.9-alpha**. Press **F8** at the main menu to try data mods for the current session. When you join a supported host, Wing Sync checks the host's load order and files before passing the connection back to NDIV.
+An unofficial in-game mod manager for **Never Die in Vain 0.7.12-alpha**. Press **F8** at the main menu to try data mods for the current session. When you join a supported host, Wing Sync checks the host's load order and files before passing the connection back to NDIV.
 
 ## Install or try it once
 
-1. Close NDIV. Download the **Windows x64 ZIP** from Releases. The source archive requires a build.
+1. On a fresh installation, run NDIV once and save game settings so its settings.cfg exists. Close NDIV. Download the **Windows x64 ZIP** matching your game version from Releases. The source archive requires a build.
 2. Extract the single `ModSync` folder beside `NDIV.exe`. Keep its name. Windows x64 with .NET Framework 4.8 or later is recommended. No separate Godot installation is needed.
 3. Choose how to start.
 
@@ -22,11 +22,11 @@ NDIV reports **CODE MOD** while Wing Sync is active. Its executable and base res
 
 At the offline main menu, press **F8** and choose **Load** or **Unload**. Use **Up** and **Down** to change priority. Hover over a conflict warning to see which file wins. **Reset session** restores the startup selection. Use the built-in MODS page for mods already active at startup.
 
-Live loading supports JSON-only callsigns, guns, shields and custom mission data. The session limit is 32 mods and 16 MiB of data, with up to 512 files per mod. Assets and changes to startup mods can require a restart. Switching during a mission is disabled.
+Live loading supports JSON-only callsigns, guns, shields and custom mission data. The session limit is 32 mods and 16 MiB of data, with up to 512 files per mod. Assets, native research trees, namespaced JSON patches and changes to startup mods require a restart. Switching during a mission is disabled.
 
 ## Sync with friends
 
-Use **v0.2.0 on both PCs**. The direct sync protocol changed to support reviewing mods before download.
+Use **v0.3.0 (0.7.12 compatibility candidate) on both PCs**. Earlier Wing Sync releases target a different NDIV version. Cross-version manifests are rejected.
 
 **Host** — Open **F8 → Host sharing**, enable sharing and select the mod IDs you have permission to distribute. Save and host normally. Active data mods are listed, along with approved TSF Builder mods. Players must supply matching copies of local-only entries, including the game's bundled examples.
 
@@ -40,7 +40,7 @@ Use **v0.2.0 on both PCs**. The direct sync protocol changed to support reviewin
 
 The preview shows names, IDs, versions, package sizes, load order, replacements, temporary removals and the download total. A missing local-only entry blocks confirmation. The direct transfer requests only missing files after approval and stops if the host manifest changes between requests. Only the sync service's list is shown. Unshared cosmetics are excluded.
 
-Supported JSON additions can load live. New **[TSF]** machine packs, changes to startup mods and other assets can trigger one automatic restart. NDIV's loading screen will appear. A restart in **Sync Mod** mode returns you to the menu. **Sync & Join** retries the original direct connection. A host without the service falls back to regular joining only when you choose **JOIN**. Relay connections skip synchronization.
+Supported JSON additions can load live. New **[TSF]** machine packs, native research trees, namespaced JSON patches and changes to startup mods can trigger one automatic restart. NDIV's loading screen will appear. A restart in **Sync Mod** mode returns you to the menu. **Sync & Join** retries the original direct connection. A host without the service falls back to regular joining only when you choose **JOIN**. Relay connections skip synchronization.
 
 TSF Builder mods must contain paired `tsf/<id>/tsf.json` and `tsf/<id>/<id>.glb` files with embedded model resources. Direct transfers are limited to 128 mods, 256 MiB compressed and 512 MiB expanded. Use only trusted mods. File validation cannot guarantee that a model or its gameplay data will work.
 
@@ -58,10 +58,10 @@ If a session is interrupted, close NDIV and open `ModSync\NDIV-ModSync.exe` → 
 
 ## Build and checks
 
-On Windows x64 run `Source\build.cmd` from the repository. It uses the .NET Framework C# compiler and writes `ModSync\NDIV-ModSync.exe`. Run `Source\package.ps1 -Version 0.2.0` in PowerShell to build a release under `dist`. Use a new version or archive the previous ZIP first.
+On Windows x64 run `Source\build.cmd` from the repository. It uses the .NET Framework C# compiler and writes `ModSync\NDIV-ModSync.exe`. Run `Source\package.ps1 -Version 0.3.0` in PowerShell to build a release under `dist`. Use a new version or archive the previous ZIP first.
 
 For the isolated tests, run `Source\build.cmd tests "PATH_TO_EMPTY_TEST_FOLDER"`, then run `SyncTests.exe run` from that folder with NDIV closed. Fixtures remain in the chosen folder. An optional second argument points to a local game directory to check the example-mod exclusion.
 
-Tested locally with NDIV 0.7.9-alpha on Windows, including loopback synchronization, live equipment changes, rollback and restart/rejoin initiation. A full two-PC internet session remains unverified. Versions with a different game menu or mod API may need changes.
+Compatibility candidate tested locally with NDIV 0.7.12-alpha (e88dd6f+) on Windows: 53 automated checks; F8 load/unload; Sync Mod controls in JOIN WING; real loopback worker preview and verified download; the downloaded synthetic data mod was loaded and rolled back by the game; a synthetic TSF forced an automatic restart, was registered, and the original test settings and recovery journal were restored when the game exited. Two-PC sessions and actual multiplayer joining remain unverified. A different game version is not supported.
 
 Wing Sync is an independent project. No game files are included. [NDIV Mod Manager](https://github.com/Moistbobo/ndiv-mod-manager) informed the conflict and load-order UI.

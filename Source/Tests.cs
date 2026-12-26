@@ -86,6 +86,36 @@ namespace WingSync {
                 string result=Setup.Change(ini,script,true);
                 Test(result==Setup.Change(result,script,true) && Setup.Change(result,script,false)==ini,"installer idempotence and removal");
             }
+            var compatible=Profile(run,"Version0712","\"native\"");
+            var native=Add(compatible,"native","1","Native");
+            Write(native,"mod.json","{\"id\":\"native\",\"version\":\"1\",\"name\":\"Native\",\"game_version\":\"0.7.12\"}");
+            Test(compatible.Host(false,true).game=="0.7.12","manifest and data mod target 0.7.12");
+            Write(native,"mod.json","{\"id\":\"native\",\"version\":\"1\",\"name\":\"Native\",\"game_version\":\"0.7.9\"}");
+            Reject(()=>compatible.Host(false,true),"older exact patch version blocked");
+            Test(new Catalog{mods=new Item[0]}.game=="0.7.12","catalog defaults to 0.7.12");
+            Reject(()=>new Catalog{game="0.7.9",mods=new Item[0]}.Validate(),"cross-version manifest blocked");
+            string oldAppData=Environment.GetEnvironmentVariable("APPDATA");
+            try {
+                string profile=Child(run,"IsolatedAppData");
+                Environment.SetEnvironmentVariable("APPDATA",profile);
+                Test(Bridge.Settings==Path.Combine(profile,@"Godot\app_userdata\NDIV\settings.cfg"),"respect explicit isolated profile path");
+            } finally { Environment.SetEnvironmentVariable("APPDATA",oldAppData); }
+            var patchHost=Profile(run,"PatchHost","\"native_patch\"");
+            var patchDir=Child(patchHost.Dir,"NativePatch");
+            Write(patchDir,"mod.json","{\"id\":\"native_patch\",\"version\":\"1\",\"game_version\":\"0.7.12\"}");
+            Write(Child(Child(Child(patchDir,"patches"),"native_patch"),"data"),"player_callsigns.json","{}");
+            var patchCat=patchHost.Host(false,true);
+            Test(patchCat.mods.Length==1 && patchCat.mods[0].size>0,"native namespaced JSON patch is transferable");
+            var patchGuest=Profile(run,"PatchGuest","");
+            var nativePatchPlan=Import(Blob(patchCat),patchGuest);
+            Test(Bridge.StageLive(patchGuest,nativePatchPlan,new string[0],Path.Combine(run,"patch"))==null,"native patch requires restart");
+            Write(Child(Child(Child(patchDir,"patches"),"other_mod"),"data"),"also.json","{}");
+            Test(patchHost.Host(false,true).mods[0].size==0,"foreign patch namespace not transferred");
+            var researchHost=Profile(run,"ResearchHost","\"research\"");
+            var research=Add(researchHost,"research","1","Research");
+            Write(Child(Child(research,"data"),"research"),"test.json","{}");
+            var researchPlan=Import(Blob(researchHost.Host(false,true)),patchGuest);
+            Test(Bridge.StageLive(patchGuest,researchPlan,new string[0],Path.Combine(run,"research"))==null,"native research tree requires restart");
             var host=Profile(run,"Host","\"bravo\", \"alpha\", \"skin\"");
             var guest=Profile(run,"Guest","\"mine\", \"skin\", \"bravo\"");
             string alpha=Add(host,"alpha","2","New A");

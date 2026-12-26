@@ -102,7 +102,7 @@ namespace WingSync {
         static bool CanStage(Plan plan,string[] current) {
             var active=plan.startup;
             var target=plan.catalog.mods;
-            return !target.Skip(active.Length).Any(m=>m.tsf) && active.SequenceEqual(current) &&
+            return !target.Skip(active.Length).Any(m=>m.tsf || m.restart) && active.SequenceEqual(current) &&
                 target.Take(active.Length).Select(m=>m.id).SequenceEqual(active) &&
                 !plan.journal.install.Any(i=>active.Contains(i.id)) && target.Length-active.Length<=32;
         }
@@ -125,7 +125,7 @@ namespace WingSync {
         public static string Home {get{return AppDomain.CurrentDomain.BaseDirectory;}}
         public static string Root {get{return Directory.GetParent(Home.TrimEnd(Path.DirectorySeparatorChar)).FullName;}}
         static string Data {get{return Path.Combine(Home,"Data");}}
-        public static string Settings {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Godot\app_userdata\NDIV\settings.cfg");}}
+        public static string Settings {get{string appdata=Environment.GetEnvironmentVariable("APPDATA"); if(String.IsNullOrEmpty(appdata)) appdata=Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData); return Path.Combine(appdata,@"Godot\app_userdata\NDIV\settings.cfg");}}
         static string ReplyFile(string token) {return Path.Combine(Data,"wing-"+token);}
         static void Reply(string token,string value,string suffix=".reply") {
             string path=ReplyFile(token);

@@ -95,12 +95,12 @@ namespace WingSync {
     [DataContract]
     internal class Catalog {
         [DataMember] public string format="NDIV-ModSync/1";
-        [DataMember] public string game="0.7.9";
+        [DataMember] public string game=Check.GameVersion;
         [DataMember] public bool all;
         [DataMember] public string address {get;set;}
         [DataMember] public Item[] mods;
         public void Validate() {
-            Check.That(format=="NDIV-ModSync/1" && game=="0.7.9" && mods!=null && mods.Length<=Check.MaxCount,
+            Check.That(format=="NDIV-ModSync/1" && game==Check.GameVersion && mods!=null && mods.Length<=Check.MaxCount,
                 "Incompatible manifest or game version.");
             Check.That(String.IsNullOrEmpty(address) || Regex.IsMatch(address,@"\A[a-zA-Z0-9.\[\]:_-]{1,255}\z"),
                 "Enter an IP address or hostname with an optional port. Leave out passwords.");

@@ -58,7 +58,7 @@ namespace WingSync {
             StartPosition=FormStartPosition.CenterScreen;
             Put(this,new Panel {BackColor=accent},0,0,740,5);
             TextAt(this,"NDIV   /   Wing Sync",24,19,500,15,true);
-            TextAt(this,"For NDIV 0.7.9",575,21,155,10,false);
+            TextAt(this,"For NDIV "+Check.GameVersion,575,21,155,10,false);
             joinTab=Btn(this,"Join",24,61,140,()=>Tab(false));
             hostTab=Btn(this,"Host",172,61,140,()=>Tab(true));
             recover=Btn(this,"Restore setup",570,61,146,Recover);

@@ -1,5 +1,5 @@
 extends Node
-# NDIV 0.7.9. The normal menu remains the only code that starts a game connection.
+# NDIV 0.7.12. The normal menu remains the only code that starts a game connection.
 const REQUEST = "NDIV_WING_REQUEST"
 const RESUME = "NDIV_WING_RESUME"
 var base := OS.get_executable_path().get_base_dir().path_join("ModSync")
@@ -68,7 +68,7 @@ func _install():
     if not mods or not net or not FileAccess.file_exists(worker):
         set_process(false)
         return
-    if not mods.has_method("game_version") or not str(mods.game_version()).begins_with("0.7.9"):
+    if not mods.has_method("game_version") or str(mods.game_version()).split("-")[0]!="0.7.12":
         print("WingSync: unsupported game version, menu untouched")
         set_process(false)
         return
@@ -398,7 +398,7 @@ func _active_ids(entries: Array) -> String:
         if not m is Dictionary: return "unsupported"
         for path in mods.files_of(m):
             var relative:=str(path).trim_prefix("res://")
-            if relative.begins_with("data/") or (relative.begins_with("tsf/") and relative.ends_with("/tsf.json")):
+            if relative.begins_with("data/") or (relative.begins_with("patches/"+str(m.id)+"/data/") and relative.ends_with(".json")) or (relative.begins_with("tsf/") and relative.ends_with("/tsf.json")):
                 ids.append(str(m.id))
                 break
     return "ids:"+",".join(ids)

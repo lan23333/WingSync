@@ -11,6 +11,7 @@ using System.Runtime.Serialization.Json;
 
 namespace WingSync {
     internal static class Check {
+        public const string GameVersion = "0.7.12";
         public const int MiB = 1024 * 1024;
         public const int MaxPack = 256 * MiB, MaxExpanded = 512 * MiB, MaxCount = 128;
         public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false,true);
@@ -67,6 +68,7 @@ namespace WingSync {
         [DataMember] public string title;
         [DataMember] public bool data;
         [DataMember] public bool tsf;
+        [DataMember] public bool restart;
         [DataMember] public int size;
         public byte[] Payload;
         public string PathOnDisk;
@@ -79,7 +81,7 @@ namespace WingSync {
             Check.That(size == 0 || id != "example_callsigns", "Bundled examples cannot be shared.");
         }
         public bool Same(Item other) {
-            return other != null && id == other.id && version == other.version && digest == other.digest && data == other.data && tsf==other.tsf
+            return other != null && id == other.id && version == other.version && digest == other.digest && data == other.data && tsf==other.tsf && restart==other.restart
                 && (title==null || title==other.title);
         }
         public override string ToString() { return (String.IsNullOrEmpty(title)||title==id?id:title+" ("+id+")") + "  v" + version + (tsf?"   [TSF]":""); }
@@ -115,9 +117,13 @@ namespace WingSync {
                 else entries.Add(new Entry {name=name,length=new FileInfo(path).Length,open=()=>File.OpenRead(path)});
             }
         }
+        private static bool NativePatch(string name, string id) {
+            return name.StartsWith("patches/" + id + "/data/",StringComparison.Ordinal)
+                && name.EndsWith(".json",StringComparison.Ordinal);
+        }
         private static bool Transferable(string name, string id) {
             return name == "mod.json" || name == "README.txt" || name == "CHANGELOG.txt"
-                || (name.StartsWith("data/",StringComparison.Ordinal) && name.EndsWith(".json",StringComparison.Ordinal))
+                || (name.StartsWith("data/",StringComparison.Ordinal) && name.EndsWith(".json",StringComparison.Ordinal)) || NativePatch(name,id)
                 || Regex.IsMatch(name,@"\Atsf/([a-z0-9_]{1,96})/(tsf\.json|\1\.glb)\z")
                 || (name.StartsWith("assets/mods/" + id + "/",StringComparison.Ordinal)
                     && Regex.IsMatch(name, @"\.(wav|ogg|mp3)\z",RegexOptions.IgnoreCase));
@@ -137,13 +143,14 @@ namespace WingSync {
             var meta = Check.Decode<Metadata>(metadata.Take(3).SequenceEqual(new byte[]{239,187,191})
                 ? metadata.Skip(3).ToArray() : metadata);
             Check.That(meta != null && Check.Id(meta.id),"Invalid ID in mod.json.");
-            var item = new Item { id = meta.id, title=meta.name, version = meta.version, data = files.Any(f=>f.name.StartsWith("data/",StringComparison.OrdinalIgnoreCase)),
+            var item = new Item { id = meta.id, title=meta.name, version = meta.version, data = files.Any(f=>f.name.StartsWith("data/",StringComparison.OrdinalIgnoreCase) || NativePatch(f.name,meta.id)),
+                restart=files.Any(f=>NativePatch(f.name,meta.id) || f.name.StartsWith("data/research/",StringComparison.Ordinal)),
                 tsf=files.Any(f=>Regex.IsMatch(f.name,@"\Atsf/[a-z0-9_]{1,96}/tsf\.json\z")) };
             if (!full) return item;
             Check.That(total <= budget, "Selected mods exceed 512 MiB uncompressed.");
             budget -= total;
-            Check.That(String.IsNullOrEmpty(meta.game_version) || meta.game_version=="0.7" || meta.game_version=="0.7.9",
-                item.id + " does not target NDIV 0.7.9.");
+            Check.That(String.IsNullOrEmpty(meta.game_version) || meta.game_version=="0.7" || meta.game_version==Check.GameVersion,
+                item.id + " does not target NDIV " + Check.GameVersion + ".");
             item.CanSend = item.id != "example_callsigns" && item.id != "example_equipment"
                 && files.All(f=>Transferable(f.name,item.id));
             foreach (var f in files.Where(f=>f.name.StartsWith("tsf/",StringComparison.Ordinal))) {
