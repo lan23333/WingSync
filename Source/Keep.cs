@@ -44,7 +44,7 @@ namespace WingSync {
         private static void PlainAncestors(string path) {
             for(var d=new DirectoryInfo(path);d!=null;d=d.Parent) Check.Plain(d.FullName);
         }
-        private static string Target(Session session, string folder, Mode mode) {
+        internal static string Target(Session session, string folder, Mode mode) {
             var target=Canonical(folder);
             var game=Canonical(session.Dir);
             Check.That(Directory.Exists(target) && new DirectoryInfo(folder).Parent!=null,"Choose an existing folder, not a drive root.");
@@ -196,7 +196,7 @@ namespace WingSync {
                 if(mode==Mode.Game) {
                     Check.That(!session.Pending,"Restore the temporary Wing Sync setup before installing permanent mods.");
                     try {Session.EnsureStopped();}
-                    catch(InvalidOperationException e) {throw new InvalidDataException(e.Message+" Keep this window open, close NDIV, then click Install again.",e);}
+                    catch(InvalidOperationException e) {throw new InvalidDataException(e.Message+" Reopen NDIV and review Keep downloads again.",e);}
                 }
                 var available=Downloads(session);
                 var disk=DiskMods(target);

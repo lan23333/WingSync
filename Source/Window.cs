@@ -61,7 +61,7 @@ namespace WingSync {
             TextAt(this,"For NDIV "+Check.GameVersion,575,21,155,10,false);
             joinTab=Btn(this,"Join",24,61,140,()=>Tab(false));
             hostTab=Btn(this,"Host",172,61,140,()=>Tab(true));
-            Btn(this,"Keep downloads",326,61,154,()=>{using(var keeper=new KeepWindow(session)) keeper.ShowDialog(this);});
+            Btn(this,"Keep in game",326,61,154,()=>Info("Open NDIV, press F8, then Keep downloads. Permanent installs are reviewed before exiting the game."));
             recover=Btn(this,"Restore setup",570,61,146,Recover);
             Put(this,new Panel{BackColor=blue},24,108,692,1);
             Put(this,guest,24,116,692,416);
@@ -253,13 +253,8 @@ namespace WingSync {
                 Environment.ExitCode=Setup.Configure(Bridge.Root,args[0]=="--install");
                 return;
             }
-            if(args.Length==1 && args[0]=="--keep") {
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                try {
-                    Check.That(File.Exists(Path.Combine(Bridge.Root,"NDIV.exe")),"Place the ModSync folder next to NDIV.exe.");
-                    Application.Run(new KeepWindow(new Session(Bridge.Root,Bridge.Settings)));
-                } catch(Exception e) {MessageBox.Show(e.Message,"Wing Sync");}
+            if(args.Length>0 && (args[0]=="--keep-list" || args[0]=="--keep-review")) {
+                Environment.ExitCode=KeepBridge.Run(args);
                 return;
             }
             if(args.Length>0 && args[0].StartsWith("--")) {

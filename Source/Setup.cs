@@ -40,6 +40,7 @@ namespace WingSync {
                 if(install) {
                     Check.Plain(script);
                     Check.Plain(Path.Combine(root,@"ModSync\LiveMods.gd"));
+                    Check.Plain(Path.Combine(root,@"ModSync\KeepUI.gd"));
                     Check.Plain(Path.Combine(home,"NDIV-ModSync.exe"));
                 }
                 string cfg=Path.Combine(root,"override.cfg");

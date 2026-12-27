@@ -3,6 +3,7 @@
 /ModSync/*
 !/ModSync/WingSync.gd
 !/ModSync/LiveMods.gd
+!/ModSync/KeepUI.gd
 !/ModSync/Install.cmd
 !/ModSync/Play.cmd
 !/ModSync/Uninstall.cmd

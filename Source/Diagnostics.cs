@@ -9,7 +9,7 @@ namespace WingSync {
         join_started, share_started, preview_ready, preview_allowed, preview_canceled, payload_received,
         host_unavailable, package_verified, live_staged, live_applied, live_canceled,
         restart_staged, restart_started, game_exited, rollback_started, rollback_ok,
-        rollback_failed, failed, canceled, matching_setup
+        rollback_failed, failed, canceled, matching_setup, keep_reviewed, keep_approved, keep_waiting_exit, keep_saved, keep_canceled, keep_failed
     }
 
     // Only controlled event codes and validated package IDs/size are written. In particular

@@ -91,6 +91,32 @@ namespace WingSync {
                 "download cache is not installed, enabled, or applied to the settings");
             string addonDigest=received.needed.Single(x=>x.id=="keep_addon").digest;
             string coreDigest=received.needed.Single(x=>x.id=="keep_core").digest;
+            string nativeStore=Child(run,"NativeKeepStore");
+            var native=KeepBridge.Prepare(receiver,new KeepBridge.Request{mode="manager",folder=nativeStore,selected=new[]{addonDigest}});
+            Test(native.Preview.mods.Length==2 && native.Preview.mods.Single(x=>x.id=="keep_core").dependency &&
+                native.Preview.mods.Single(x=>x.id=="keep_addon").digest==addonDigest,
+                "native review binding displays selected digests and automatically resolved dependency");
+            Test(Directory.GetFiles(nativeStore).Length==0,"native review is read-only");
+            string prefix=Path.Combine(run,"keep-decision");
+            Check.WriteNew(prefix+".allow",new byte[]{49});
+            Check.WriteNew(prefix+".cancel",new byte[]{49});
+            Test(!KeepBridge.AwaitDecision(prefix,()=>true,20),"native cancel wins even if approval flag exists");
+            File.Delete(prefix+".cancel");
+            Test(!KeepBridge.AwaitDecision(prefix,()=>false,20),"closed game without observed approval never confirms");
+            Test(KeepBridge.AwaitDecision(prefix,()=>true,20),"live native explicit approval accepted");
+            File.Delete(prefix+".allow");
+            Test(!KeepBridge.AwaitDecision(prefix,()=>true,20),"native decision expires without approval");
+            Reject(()=>KeepBridge.Prepare(receiver,new KeepBridge.Request{mode="game",folder=nativeStore,selected=new[]{addonDigest}}),
+                "native game destination cannot be overridden");
+            Reject(()=>KeepBridge.Prepare(receiver,new KeepBridge.Request{mode="export",folder="relative",selected=new[]{addonDigest}}),
+                "native external destination must be absolute");
+            var queued=KeepBridge.Prepare(receiver,new KeepBridge.Request{mode="game",selected=new[]{addonDigest}});
+            Reject(()=>KeepBridge.Complete(receiver,queued,false),"native permanent install requires acknowledged actual exit");
+            Test(Directory.GetFiles(receiver.Dir).Length==0,"native deferred install touches nothing while game open");
+            Test(KeepBridge.Complete(receiver,native,false).written==2,"authorized native manager save works without game closure");
+            var nativeExport=Child(run,"NativeExport");
+            var exported=KeepBridge.Prepare(receiver,new KeepBridge.Request{mode="export",folder=nativeExport,selected=new[]{addonDigest}});
+            Test(KeepBridge.Complete(receiver,exported,false).written==2,"authorized native export includes original dependency");
             string store=Child(run,"CommunityStore");
             string managerProfile=Path.Combine(run,"profiles.json");
             Write(run,"profiles.json","{\"current\":\"my-profile\",\"my-profile\":[\"keep_existing\"]}");
@@ -296,7 +322,7 @@ namespace WingSync {
             if(args[0]=="keep") {Permanent(run); Console.WriteLine(count+" permanent-install checks passed"); return 0;}
             string isolated=Child(run,"Portable setup");
             var plugin=Child(isolated,"ModSync");
-            foreach(string name in new[]{"WingSync.gd","LiveMods.gd","NDIV-ModSync.exe"}) Write(plugin,name,"fixture");
+            foreach(string name in new[]{"WingSync.gd","LiveMods.gd","KeepUI.gd","NDIV-ModSync.exe"}) Write(plugin,name,"fixture");
             // This test executable immediately returns without arguments. No game files required.
             File.Copy(typeof(Tests).Assembly.Location,Path.Combine(isolated,"NDIV.exe"));
             Test(Setup.Play(isolated)==0 && !File.Exists(Path.Combine(isolated,"override.cfg")),"portable launch leaves no override on a clean install");

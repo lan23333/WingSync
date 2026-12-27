@@ -14,8 +14,8 @@ Build Source/build.cmd tests into a separate directory. Start SyncTests.exe loop
 
 Real rendered verification of the packaged UI: 1920x1080 English success (601 downloaded JSON files from 602 ZIP entries, actual received bytes, MiB/s and ETA); 1280x800 Chinese cancel (server confirmed no payload request); 960x540 Chinese interrupted stream (actual progress and translated failure, no partial cache or live changes). Existing helper test suite: 81/81.
 
-## WinForms Keep window
+## Historical 0.4.1 Keep window
 
-KeepLayoutProbe.cs is a test entry point, not part of the production build. Compile the same helper sources plus that file, using /main:WingSync.KeepLayoutProbe and references to System.Windows.Forms.dll and System.Drawing.dll in addition to the standard helper references. Prepare a disposable directory with an empty settings.cfg, mods directory, ModSync/Data directory, and wing-ui-fixture.flag file. Do not include NDIV.exe. Pass its path and en or zh_CN to the probe. It checks actual WinForms layout after setting a 620x460 client area, independently of installation code. Both languages passed all five button bounds checks and the language check. The separate permanent-install helper tests verify unchanged ZIP validation and explicit selection.
+The 0.4.1 WinForms Keep window was retired in 0.4.2. The old geometry test remains in Git history only. The current in-game native Keep verification is documented in [native-keep-verification.md](native-keep-verification.md).
 
 No two-PC multiplayer or third-party mod scripts were exercised in these UI tests.

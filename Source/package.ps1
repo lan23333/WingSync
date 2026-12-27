@@ -15,7 +15,7 @@ $dist = Join-Path $repo 'dist'
 [void][IO.Directory]::CreateDirectory($dist)
 $target = Join-Path $dist "WingSync-v$Version-win-x64.zip"
 $files = @('ModSync/Install.cmd','ModSync/Play.cmd','ModSync/Uninstall.cmd',
-    'ModSync/NDIV-ModSync.exe','ModSync/LiveMods.gd','ModSync/WingSync.gd','README.md','README.zh-CN.md','docs/native-asset-support.md')
+    'ModSync/NDIV-ModSync.exe','ModSync/LiveMods.gd','ModSync/WingSync.gd','ModSync/KeepUI.gd','README.md','README.zh-CN.md','docs/native-asset-support.md')
 # Never zip a deployed folder. Keep this allowlist narrow even for a local build.
 $outFile = [IO.File]::Open($target,[IO.FileMode]::CreateNew)
 try {

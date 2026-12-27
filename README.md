@@ -4,7 +4,7 @@
 
 An unofficial in-game mod manager for **Never Die in Vain (NDIV)**. Press **F8** to manage session mods, or review the host's load order and missing files before joining.
 
-**Choose the build that matches the game:** use the existing stable build for **NDIV 0.7.9-alpha** and **Wing Sync v0.4.1-preview** for **NDIV 0.7.12-alpha**. This preview is not a stable upgrade for 0.7.9.
+**Choose the build that matches the game:** use the existing stable build for **NDIV 0.7.9-alpha** and **Wing Sync v0.4.2-preview** for **NDIV 0.7.12-alpha**. This preview is not a stable upgrade for 0.7.9.
 
 ## Install or try it once
 
@@ -22,7 +22,7 @@ NDIV reports **CODE MOD** while Wing Sync is active. Its executable and base res
 
 ## Use the F8 menu
 
-The 0.4.1 preview refreshes Wing Sync's own interface in NDIV's blue-gray and amber palette. Review and sharing lists scroll while their confirmation buttons stay visible. The F8 and Keep downloads windows adapt to smaller displays, and both use the selected English or Chinese language.
+The 0.4.2 preview keeps Wing Sync in the blue-gray and amber NDIV interface. Keep downloads now stays inside the game, with a scrollable verified cache list, native folder chooser and explicit review. No standalone Keep window is needed.
 
 At the offline main menu, press **F8** and choose **Load** or **Unload**. Use **Up** and **Down** to change priority. Hover over a conflict warning to see which file wins. **Reset session** restores the startup selection. Use the built-in MODS page for mods already active at startup.
 
@@ -30,7 +30,7 @@ Live loading supports JSON-only callsigns, guns, shields and custom mission data
 
 ## Sync with friends
 
-For 0.7.12, install **v0.4.1-preview on both PCs** for the same resource rules. The direct wire protocol did not change from the 0.7.12 v0.3.0 candidate; mixed helper builds are not supported because older clients will reject newly eligible resource packs. The 0.7.9 builds target a separate game version and must not be mixed in.
+For 0.7.12, install **v0.4.2-preview on both PCs** for the same resource rules. The direct wire protocol did not change from the 0.7.12 v0.3.0 candidate; mixed helper builds are not supported because older clients will reject newly eligible resource packs. The 0.7.9 builds target a separate game version and must not be mixed in.
 
 **Host** — Open **F8 → Host sharing**, enable sharing and select the mod IDs you have permission to distribute. Save and host normally. Active data mods are listed, along with approved TSF Builder mods. Players must supply matching copies of local-only entries, including the game's bundled examples.
 
@@ -64,11 +64,11 @@ If a session is interrupted, close NDIV and open `ModSync\NDIV-ModSync.exe` → 
 
 ### Keep a downloaded mod
 
-From the offline main menu, open **F8 → Keep downloads**. You can also open `ModSync\NDIV-ModSync.exe` and click **Keep downloads** after closing the game. Nothing is kept as an installed mod by default. New live-session downloads and restored restart-session downloads are available in this list while their local cache exists.
+From the offline main menu, open **F8 → Keep downloads**. Select cached downloads and choose a destination inside the game. Nothing is kept as an installed mod by default. New live-session downloads and restored restart-session downloads are available while their verified local cache exists.
 
 Select explicitly, then review the mod IDs, versions, destination, and any missing dependencies that will be included. Wing Sync revalidates the cached data before saving each normal ZIP with its root `mod.json`. Existing identical content is reused; conflicting IDs or filenames are refused. It never re-enables a mod or changes load order on its own.
 
-- **Install to NDIV:** close NDIV completely, leave the picker open, and install to the game's `mods\<mod-id>.zip`. Restart and enable it in NDIV's MODS menu. Temporary Wing Sync changes do not delete your permanently installed ZIP.
+- **Install to NDIV (after exit):** choose the game destination, review the exact ZIPs and missing dependencies, then click **Install & exit NDIV**. The game exits normally after the local helper acknowledges your confirmation. The helper verifies that NDIV is closed before saving the ZIPs to the game mods folder. On the next launch, the result appears in Wing Sync; enable desired mods manually in MODS. No restart or enabling is automatic.
 - **Add to Manager store:** choose the **Mods folder** configured in [NDIV Mod Manager](https://github.com/Moistbobo/ndiv-mod-manager), usually `store` beside its executable. This is **not** the game's `mods` folder. Refresh or reopen the manager, then use its own profiles to deploy, disable, or delete the mod. Enable the mod/dependencies in NDIV's MODS menu if needed. Do not install the same ID to both locations; the manager refuses to replace unmanaged files in the game directory.
 - **Export ZIPs:** save to a separate folder and drag the ZIPs into the manager to import them. This is useful if you don't know the configured store location.
 

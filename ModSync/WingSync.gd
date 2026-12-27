@@ -42,6 +42,7 @@ var review_allowed := false
 var sync_only := false
 var prepared := []
 var saved_layers := []
+var keep_ui
 
 func _t(english: String, zh: String) -> String:
     return zh if chinese else english
@@ -110,6 +111,7 @@ func _relayout():
     if is_instance_valid(sheet) and sheet.visible: _fit(sheet,Vector2i(860,600))
     if is_instance_valid(review) and review.visible: _fit(review,Vector2i(760,540))
     if is_instance_valid(share_dialog) and share_dialog.visible: _fit(share_dialog,Vector2i(760,540))
+    if is_instance_valid(keep_ui): keep_ui.relayout()
 
 func _label(text: String, size:=16, color:="E2EAF0") -> Label:
     var l=Label.new()
@@ -219,6 +221,11 @@ func _install():
         live.chinese=chinese
         live.setup(get_tree())
     _bind_menu()
+    var keep_script=load(base.path_join("KeepUI.gd"))
+    if keep_script!=null:
+        keep_ui=keep_script.new()
+        add_child(keep_ui)
+        keep_ui.setup(self)
 
 func _build_transfer_panel(layer: CanvasLayer):
     transfer_panel=PanelContainer.new()
@@ -445,7 +452,7 @@ func _add_sync(row: HBoxContainer,direct: bool):
     if button==null: return
     button.text=_t("Sync Mod","同步 MOD")
     button.tooltip_text=_t("Review the host's mods and prepare your loadout before joining.","先查看房主 MOD，准备好机甲后再加入。")
-    button.disabled=not token.is_empty() or resumed or following or mods.safe_mode
+    button.disabled=not token.is_empty() or resumed or following or mods.safe_mode or (is_instance_valid(keep_ui) and keep_ui.active())
 
 func _prepare(row: HBoxContainer,entry: Dictionary):
     if not _idle(): return
@@ -471,6 +478,9 @@ func _ready_to_choose():
     _notice(_t("Mods ready. Choose SETTINGS → TSF MODEL or HANGAR → LOADOUT → MACHINE, then JOIN.","同步完成。可前往设置或机库选择机甲，选好后再加入房间。"),14)
 
 func _before_join(host: String,port: int,password: String,label: String,local_port: int,via,prepare:=false):
+    if is_instance_valid(keep_ui) and keep_ui.active():
+        _notice(_t("Finish Keep downloads first.","请先完成保留下载操作。"))
+        return
     if not token.is_empty() or not original.is_valid(): return
     var args := [host,port,password,label,local_port,via]
     if is_instance_valid(sheet): sheet.hide()
@@ -716,7 +726,7 @@ func _offline() -> bool:
     return peer==null or peer is OfflineMultiplayerPeer or peer.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED
 
 func _idle() -> bool:
-    return _offline() and token.is_empty() and not following and not resumed and not mods.safe_mode and is_instance_valid(browser) and get_tree().current_scene==get_node_or_null("/root/Menu")
+    return _offline() and token.is_empty() and (not is_instance_valid(keep_ui) or not keep_ui.active()) and not following and not resumed and not mods.safe_mode and is_instance_valid(browser) and get_tree().current_scene==get_node_or_null("/root/Menu")
 
 func _input(event):
     if not event is InputEventKey or not event.pressed or event.echo or event.keycode!=KEY_F8: return
@@ -772,9 +782,10 @@ func _open_sheet():
                 _list_mods()))
         buttons.add_child(_button(_t("Host sharing…","房主分享 …"),_sharing_options))
         buttons.add_child(_button(_t("Keep downloads","保留下载"),func():
-            if not _idle() or not FileAccess.file_exists(worker): return
-            if OS.create_process(worker,["--keep"],false)<1:
-                message.text=_t("Could not open Keep downloads.","无法打开下载保留窗口。")))
+            if not _idle(): return
+            if not is_instance_valid(keep_ui):
+                message.text=_t("Native Keep interface unavailable. Reinstall the matching preview.","原生保留界面不可用，请重新安装匹配预览版。")
+            else: keep_ui.open()))
         buttons.add_child(_button(_t("Copy support log","复制诊断日志"),_copy_diagnostics))
         buttons.add_child(_button(_t("Close","返回游戏"),sheet.hide))
         for b in buttons.get_children(): b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
