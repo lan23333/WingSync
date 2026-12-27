@@ -14,6 +14,22 @@
 
 适用于 **Never Die in Vain 0.7.9-alpha** 的非官方游戏内 MOD 管理器。默认界面为英文，在主菜单按 **F8**，点右上角的 **简体中文** 即可切换。游戏本身的语言设置保持不变。
 
+## 预览版实机截图
+
+以下为 v0.4.0-preview 在独立 NDIV 0.7.12-alpha 测试环境中的实际游戏截图。本次传输使用合成测试数据及本机回环连接，并非真实双机联机。
+
+**F8 会话管理：** 加载或卸载 MOD、保留下载内容及复制支持日志。
+
+![Wing Sync F8 会话管理](docs/screenshots/01-session-mods.png)
+
+**下载进度：** 实际已下载字节、速度与剩余时间。
+
+![Wing Sync 实时下载进度](docs/screenshots/03-transfer-progress.png)
+
+**MOD 已准备完成：** 返回游戏菜单，选择机体后加入。
+
+![Wing Sync MOD 准备完成](docs/screenshots/04-sync-complete.png)
+
 ## 安装与卸载
 
 关闭游戏，从 Releases 下载 Windows x64 安装包，将其中唯一的 `ModSync` 文件夹解压到 `NDIV.exe` 旁边。不要改名，也不要放进 `mods`。建议使用 Windows x64 和 .NET Framework 4.8 或更新版本，无需另装 Godot。

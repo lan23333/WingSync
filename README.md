@@ -14,6 +14,22 @@ Both players must use the same compatible version. 0.7.11 and 0.7.13 are unteste
 
 An unofficial in-game mod manager for **Never Die in Vain 0.7.9-alpha**. Press **F8** at the main menu to try data mods for the current session. When you join a supported host, Wing Sync checks the host's load order and files before passing the connection back to NDIV.
 
+## Preview screenshots
+
+Actual screenshots from the v0.4.0-preview UI running in an isolated NDIV 0.7.12-alpha local loopback test. The transfer used synthetic test data, not a live two-PC session.
+
+**F8 session manager:** load or unload mods, keep downloads, and copy a support log.
+
+![Wing Sync F8 session manager](docs/screenshots/01-session-mods.png)
+
+**Downloading:** actual progress, transferred bytes, speed and ETA.
+
+![Wing Sync live download progress](docs/screenshots/03-transfer-progress.png)
+
+**Mods ready:** the game returns to the menu for loadout preparation before joining.
+
+![Wing Sync mods ready notification](docs/screenshots/04-sync-complete.png)
+
 ## Install or try it once
 
 1. Close NDIV. Download the **Windows x64 ZIP** from Releases. The source archive requires a build.
