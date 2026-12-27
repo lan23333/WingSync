@@ -21,3 +21,6 @@
 *.writing
 .vs/
 .vscode/
+
+/.test-out/
+__pycache__/

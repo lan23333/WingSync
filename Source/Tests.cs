@@ -49,9 +49,116 @@ namespace WingSync {
                 return ms.ToArray();
             }
         }
+        static byte[] VariantArchive(byte[] source,string which) {
+            using(var input=new MemoryStream(source,false))
+            using(var from=new ZipArchive(input,ZipArchiveMode.Read))
+            using(var output=new MemoryStream()) {
+                using(var to=new ZipArchive(output,ZipArchiveMode.Create,true)) {
+                    bool changed=false;
+                    foreach(var e in from.Entries) {
+                        if(which=="missing" && e.FullName.EndsWith(".ctex"))continue;
+                        var dest=to.CreateEntry(e.FullName,CompressionLevel.Fastest);
+                        using(var dst=dest.Open())using(var src=e.Open()) {
+                            if(!changed && which=="content" && e.FullName.EndsWith(".import")){
+                                int first=src.ReadByte();dst.WriteByte((byte)(first^1));changed=true;
+                            }
+                            src.CopyTo(dst);
+                            if(!changed && which=="length" && e.FullName.EndsWith(".import")){dst.WriteByte(0);changed=true;}
+                        }
+                    }
+                    if(which=="script")to.CreateEntry("assets/mods/ndiv_a97/not-an-asset.gd");
+                    if(which=="path")to.CreateEntry("../unexpected.txt");
+                    if(which=="global")to.CreateEntry("project.binary");
+                }
+                return output.ToArray();
+            }
+        }
         static int Main(string[] args) {
             if(args.Length<1) return 2;
             string root=AppDomain.CurrentDomain.BaseDirectory;
+            if(args[0]=="official-loop" || args[0]=="asset-census" || args[0]=="asset-loop" || args[0]=="asset-restore") {
+                if(args[0]=="asset-restore"){
+                    var restored=new Session(args[1],args[2]); restored.Restore();
+                    Test(!restored.Pending && new Config(args[2]).Current.Active.Length==0 && Mods.Scan(restored.Dir).Count==0,"restored empty pretest guest");
+                    return 0;
+                }
+                var list=new System.Collections.Generic.List<Item>();
+                foreach(string file in Directory.GetFiles(args[1],"ndiv_*.zip").OrderBy(i=>i)) {
+                    long allowance=Check.MaxExpanded;
+                    var item=Mods.Local(file,true,true,ref allowance);
+                    Console.WriteLine((item.data||item.tsf ? (item.CanSend?"SEND ":"LOCAL "):"EXCLUDED ")+item.id);
+                    if(item.data||item.tsf)list.Add(item);
+                }
+                Console.WriteLine("TOTAL relevant="+list.Count+" send="+list.Count(x=>x.CanSend)+" local="+list.Count(x=>!x.CanSend));
+                if(args[0]=="asset-census")return 0;
+                if(args[0]=="official-loop"){
+                    var demo=Profile(Child(root,"OfficialTest-"+Guid.NewGuid().ToString("N")),"Guest","");
+                    var original416=File.ReadAllText(demo.Settings);
+                    Test(list.Count==62 && list.Count(x=>x.CanSend)==49,"official 4.1.6 census: 49 send, 13 manual, 1 nonrelevant");
+                    var catalog416=new Catalog{mods=list.ToArray()};
+                    Reject(()=>demo.Review(Check.Encode(catalog416),p=>{}),"fresh official guest is blocked on missing manual assets");
+                    foreach(var item in list.Where(x=>!x.CanSend)) File.Copy(item.PathOnDisk,Path.Combine(demo.Dir,item.id+".zip"));
+                    var server416=new TcpListener(IPAddress.Loopback,0); server416.Start();
+                    using(var done416=new System.Threading.ManualResetEventSlim()){
+                        var job416=Task.Run(()=>Transfer.Serve(catalog416,server416,()=>!done416.IsSet));
+                        try{
+                            var received416=Transfer.Fetch("127.0.0.1",((IPEndPoint)server416.LocalEndpoint).Port,demo,p=>{});
+                            Test(received416.needed.Count==49 && received416.needed.All(x=>x.Payload!=null && x.Payload.Length>0),"official 49 sent after other 13 already match locally");
+                            demo.Apply(received416);
+                            Test(Mods.Scan(demo.Dir).Count==62,"official selected archives staged offline; game not launched");
+                            demo.Restore();
+                            Test(Mods.Scan(demo.Dir).Count==13 && File.ReadAllText(demo.Settings)==original416,"official rollback preserves 13 pre-installed archives");
+                        }finally{done416.Set(); job416.Wait(10000);}
+                    }
+                    return 0;
+                }
+                // Explicit fixture root/settings only. Never run this against a player's game or profile.
+                var session=new Session(args[2],args[3]);
+                Test(Mods.Scan(session.Dir).Count==0 && new Config(args[3]).Current.Active.Length==0,"fresh isolated guest required");
+                var catalog=new Catalog{mods=list.ToArray()};
+                var listen=new TcpListener(IPAddress.Loopback,0);
+                listen.Start();
+                int assetPort=((IPEndPoint)listen.LocalEndpoint).Port;
+                using(var done=new System.Threading.ManualResetEventSlim(false)) {
+                    var server=Task.Run(()=>Transfer.Serve(catalog,listen,()=>!done.IsSet));
+                    try {
+                        var assetPlan=Transfer.Fetch("127.0.0.1",assetPort,session,p=>{});
+                        Test(assetPlan!=null && assetPlan.needed.Count==list.Count && assetPlan.needed.All(x=>x.Payload!=null),"all selected archive bytes received and independently verified over loopback");
+                        Test(Bridge.StageLive(session,assetPlan,new string[0],Path.Combine(args[2],"staged"))==null,"whole set requires real restart");
+                        session.Apply(assetPlan);
+                        Test(Mods.Scan(session.Dir).Count==list.Count && new Config(args[3]).Current.Active.Length==list.Count,"all packages installed in disposable game root");
+                    } finally {done.Set();server.Wait(10000);}
+                }
+                return 0;
+            }
+            if(args[0]=="assets") {
+                string[] ids="a10c a97 a97m2b amws120 armory gws9 j11ac j36ac j36l jf120 mk57 oth1200 racks rail99 t94p3 type82 yf23ac".Split(' ');
+                long room=Check.MaxExpanded;
+                var vetted=ids.Select(i=>Mods.Local(Path.Combine(args[1],"ndiv_"+i+".zip"),true,true,ref room)).ToArray();
+                Test(vetted.All(x=>x.CanSend && x.Payload!=null && x.size>0 && x.restart),"all 17 vetted packages transferable, restart-only");
+                var testRoot=Child(root,"AssetTest-"+Guid.NewGuid().ToString("N"));
+                var refItem=vetted.Single(x=>x.id=="ndiv_a97");
+                foreach(string kind in new[]{"content","length","missing","script","path","global"}) {
+                    string variant=Path.Combine(testRoot,"test-"+kind+".zip");
+                    byte[] alteredArchive=VariantArchive(refItem.Payload,kind);
+                    File.WriteAllBytes(variant,alteredArchive);
+                    long left=Check.MaxExpanded;
+                    if(kind=="path")Reject(()=>Mods.Local(variant,true,true,ref left),"host rejects unsafe archive names");
+                    else Test(!Mods.Local(variant,true,true,ref left).CanSend,"host does not serve changed resource package: "+kind);
+                    long receive=Check.MaxExpanded;
+                    Reject(()=>Mods.Verified(refItem,alteredArchive,ref receive),"receiver rejects unapproved build: "+kind);
+                }
+                var guestSession=Profile(testRoot,"Guest","");
+                var catalog=new Catalog{mods=vetted};
+                var planV=Import(Blob(catalog),guestSession);
+                Test(planV.needed.Count==17 && Bridge.StageLive(guestSession,planV,new string[0],Path.Combine(testRoot,"stage"))==null,"verified 17-package plan refuses live mount");
+                guestSession.Apply(planV);
+                Test(new Config(guestSession.Settings).Current.Active.Length==17,"all 17 activated in isolated guest");
+                guestSession.Restore();
+                Test(!guestSession.Pending && new Config(guestSession.Settings).Current.Active.Length==0,"17-package rollback restores guest");
+                Console.WriteLine("COMPLETE "+count);
+                return 0;
+            }
             if(args[0]=="loop" || args[0]=="loop-tsf" || args[0]=="loop-model") {
                 var example=Example(args[1]);
                 var fixture=Profile(root,"Local"+Guid.NewGuid().ToString("N"),"\"wing_test\"");

@@ -128,6 +128,47 @@ namespace WingSync {
                 || (name.StartsWith("assets/mods/" + id + "/",StringComparison.Ordinal)
                     && Regex.IsMatch(name, @"\.(wav|ogg|mp3)\z",RegexOptions.IgnoreCase));
         }
+        // Exact data-only builds, never host-provided trust. Hash includes every canonical path, size and byte.
+        // See audit/native_assets.py. Do not add a generic .scn/.tscn/.import/.godot rule.
+        sealed class AssetBuild {
+            public readonly string digest; public readonly int bytes, count;
+            public AssetBuild(string hash,int len,int entries){digest=hash;bytes=len;count=entries;}
+        }
+        static readonly Dictionary<string,AssetBuild> KnownAssetBuilds=new Dictionary<string,AssetBuild>(StringComparer.Ordinal){
+            {"ndiv_a10c",new AssetBuild("787efc83370ae8e3d32cceb16df213315273d7d0b2ad3410fe064bc9aa2e0c6f",1720,3)},
+            {"ndiv_a97",new AssetBuild("511c9937fefa78394058148a2f7bb807c13d77634b55d185a8dc9f2c3f13aaf8",887575,7)},
+            {"ndiv_a97m2b",new AssetBuild("ea8c6e0bd3252eb8e950634b7e1b0b8123d925879f155ad4b1855b83d702e318",713951,7)},
+            {"ndiv_amws120",new AssetBuild("92a5145123f9e6185bf7afae684945d867c3d27df45bc67c504a15ed98193300",226166,5)},
+            {"ndiv_armory",new AssetBuild("8dbbaec40c456b2c44c468c0516b80cf5cd5af2b60279b7dda03f4553f1c56d7",353786,10)},
+            {"ndiv_gws9",new AssetBuild("a76edc1d808e811f6005e33c2c46206da737d1979fff5170a28f18f83ad15457",947033,7)},
+            {"ndiv_j11ac",new AssetBuild("a5836f37934be8c317073d0914b97d13321b027418adb1c371f3f607f29b037d",115504,7)},
+            {"ndiv_j36ac",new AssetBuild("5d0d702aabcf0a0dfffbd84f3b92809924a06e1974a77b6f02b87c5d3dda5637",117016,7)},
+            {"ndiv_j36l",new AssetBuild("68b8ed49b533469d401ec8208cf1d35f46bb20f9c9e210860bcdaa0aeec150d3",210967,8)},
+            {"ndiv_jf120",new AssetBuild("86f238d7b81ee76468df267d7db42ca708645588e0a0f42eba550f54bd9df3dd",754897,7)},
+            {"ndiv_mk57",new AssetBuild("a5bfec68ca89b8969ccc6142aea7275a79a6cc8ed076453e1d63e14ccc6fd1e9",1197806,8)},
+            {"ndiv_oth1200",new AssetBuild("361e3b809dd637233171abe9c7f27d93c9593f5bd3c3bd34dd86847e803f73ef",373347,8)},
+            {"ndiv_racks",new AssetBuild("b722a1acd7f790ff28cbed8185110926bb1b4bdcd38671e6d2398d6c07713efc",2562774,18)},
+            {"ndiv_rail99",new AssetBuild("9ddeb7fdc0e3f54cdc78cfd783218b6f6cc295d9a8ab8d0bb34aa90fe92a1942",305198,8)},
+            {"ndiv_t94p3",new AssetBuild("2600b65737d09e8fdd60997eb7f9ede90ebbfadf84f4428fdd0ad580f8452b54",2493771,5)},
+            {"ndiv_type82",new AssetBuild("ec64900262bbed7fe5dc685e72dc72737c86c4d709bf7bc075d5e28798a7ef39",918979,7)},
+            {"ndiv_yf23ac",new AssetBuild("126353734568fc6ae33a97731ddb02d1fd28585b4e6a2098eef2e75763e5864e",1514732,7)}
+        };
+        // Distinct original v4.1.6 packages. Never treat a re-packed native port as the author's release.
+        static readonly Dictionary<string,AssetBuild> OfficialAssets416=new Dictionary<string,AssetBuild>(StringComparer.Ordinal){
+            {"ndiv_a10c",new AssetBuild("a172c88146496f57301f7cb661e5707767e671748e601dd1dddcebdfefaf9266",1675,3)},
+            {"ndiv_amws120",new AssetBuild("922260507dcb74ec308666431dbd99fe4ef310ba9548982ac8ad7a7dce22ef8d",226100,5)},
+            {"ndiv_armory",new AssetBuild("af16945254d58d273e6fcbdde9f065b0957943bf942b3ed87e55f5898a977f8b",354331,11)},
+            {"ndiv_racks",new AssetBuild("8570f2f3d1f33259b893448712cc3fda8c78257840c126e251d2b8275ee9d57c",2562708,18)}
+        };
+        static bool ReviewedPath(string path,string id) {
+            if(Transferable(path,id)) return true;
+            if(path=="tsf/t94p3/body.png") return id=="ndiv_t94p3";
+            if(id=="ndiv_armory" && Regex.IsMatch(path,@"\Aaudio/sfx/slug120b_[123]\.wav\z")) return true;
+            if((id=="ndiv_armory" || id=="ndiv_racks") && Regex.IsMatch(path,@"\Amod_assets/"+id+@"/[a-z0-9_]+\.tscn\z")) return true;
+            string stem=id.Substring(5);
+            return Regex.IsMatch(path,@"\Aassets/mods/"+id+"/"+stem+@"(?:\.glb|_[A-Za-z0-9_-]+\.png)\.import\z")
+                || Regex.IsMatch(path,@"\A\.godot/imported/"+stem+@"(?:\.glb-[a-f0-9]{32}\.scn|_[A-Za-z0-9_-]+\.png-[a-f0-9]{32}\.ctex)\z");
+        }
         private static Item Inspect(List<Entry> files, bool full, bool pack, bool incoming, ref long budget) {
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
@@ -158,12 +199,17 @@ namespace WingSync {
                 if(parts.Length!=3 || !names.Contains("tsf/"+parts[1]+"/tsf.json") ||
                    !names.Contains("tsf/"+parts[1]+"/"+parts[1]+".glb")) item.CanSend=false;
             }
-            Check.That(!incoming || item.CanSend, "Unsupported files in mod · " + item.id);
+            AssetBuild reviewed=null;
+            bool maybeReviewed = !item.CanSend &&
+                ((meta.game_version==Check.GameVersion && KnownAssetBuilds.TryGetValue(item.id,out reviewed)) ||
+                 (meta.game_version=="0.7" && meta.version=="4.1.6" && OfficialAssets416.TryGetValue(item.id,out reviewed)))
+                && total==reviewed.bytes && files.Count==reviewed.count && files.All(f=>ReviewedPath(f.name,item.id));
+            Check.That(!incoming || item.CanSend || maybeReviewed, "Unsupported files in mod · " + item.id);
             // Stable content hash: ignore container format, compression level and timestamps.
             using (var index = new MemoryStream())
             using (var writer = new BinaryWriter(index,Check.Utf8,true))
             using (var output = new MemoryStream()) {
-                bool write = pack && item.CanSend;
+                bool write = pack && (item.CanSend || maybeReviewed);
                 using (var zip = write ? new ZipArchive(output,ZipArchiveMode.Create,true) : null) {
                     foreach (Entry e in files.OrderBy(x=>x.name,StringComparer.Ordinal)) {
                         byte[] b = e == manifest ? metadata : e.Bytes(Check.MaxExpanded);
@@ -180,7 +226,12 @@ namespace WingSync {
                 }
                 writer.Flush();
                 item.digest = Check.Hash(index.ToArray());
-                if (write) { item.Payload = output.ToArray(); item.size = item.Payload.Length; }
+                if(maybeReviewed && String.Equals(item.digest,reviewed.digest,StringComparison.Ordinal)) {
+                    item.CanSend=true;
+                    item.restart=true; // imported visuals and inherited models must use native startup registration.
+                }
+                Check.That(!incoming || item.CanSend,"Unrecognized reviewed asset build for " + item.id);
+                if (write && item.CanSend) { item.Payload = output.ToArray(); item.size = item.Payload.Length; }
                 item.Validate();
                 return item;
             }
