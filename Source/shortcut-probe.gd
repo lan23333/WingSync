@@ -97,6 +97,9 @@ func run():
     check(not visible(wing.sheet),"plain shortcut ignores unwanted modifiers")
     await tap(KEY_F9)
     check(visible(wing.sheet),"plain F9 opens Wing Sync")
+    var launcher=find_named(wing,"WingSyncMenuButton")
+    if is_instance_valid(launcher):
+        check(launcher.tooltip_text.contains("F9"),"visible launcher advertises default shortcut")
     if not visible(wing.sheet):
         finish()
         return
@@ -125,6 +128,8 @@ func run():
     shortcut.select(selected)
     shortcut.item_selected.emit(selected)
     check(FileAccess.get_file_as_string(wing.base.path_join("Data/menu-shortcut.txt")).strip_edges()=="Ctrl+F10","explicit choice persisted")
+    if is_instance_valid(launcher):
+        check(launcher.tooltip_text.contains("Ctrl+F10"),"launcher tooltip tracks new shortcut immediately")
     wing.sheet.window_input.emit(event_for(KEY_F9))
     check(visible(wing.sheet),"old shortcut no longer closes open sheet")
     wing.sheet.window_input.emit(event_for(KEY_F10,true,true))

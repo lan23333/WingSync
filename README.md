@@ -2,7 +2,7 @@
 
 [Releases (choose the matching game version)](https://github.com/lan23333/WingSync/releases) · [简体中文](README.zh-CN.md)
 
-An unofficial in-game mod manager for **Never Die in Vain (NDIV)**. Press **F9** to manage session mods, or review the host's load order and missing files before joining.
+An unofficial in-game mod manager for **Never Die in Vain (NDIV)**. Click **WING SYNC** in the upper-left of the title/main menu or lower-right of offline room selection (or press **F9**) to manage session mods, or review the host's load order and missing files before joining.
 
 **Choose the build that matches the game:** use the existing stable build for **NDIV 0.7.9-alpha** and **Wing Sync v0.4.2-preview** for **NDIV 0.7.12-alpha**. This preview is not a stable upgrade for 0.7.9.
 
@@ -20,13 +20,13 @@ An unofficial in-game mod manager for **Never Die in Vain (NDIV)**. Press **F9**
 
 NDIV reports **CODE MOD** while Wing Sync is active. Its executable and base resource pack stay intact. The menu defaults to English. Use **简体中文** in the top right to switch languages without changing the game's language.
 
-## Use the menu (F9 by default)
+## Use the menu (visible WING SYNC button; optional F9 shortcut)
 
 Wing Sync no longer claims **F8**, avoiding the main-menu hotkey conflict with ResearchTree. Choose the shortcut using **Menu key** in the Wing Sync window: F9, F10, Ctrl+F9, Ctrl+F10, Ctrl+Shift+F9 or Ctrl+Shift+F10. Your choice is saved locally in the Game/ModSync/Data/menu-shortcut.txt preference and takes effect immediately, including in the Keep window. Delete that preference with NDIV closed to reset to F9. The bindings require exact modifiers and ignore repeated key presses; Escape still closes the window.
 
 The 0.4.2 preview keeps Wing Sync in the blue-gray and amber NDIV interface. Keep downloads now stays inside the game, with a scrollable verified cache list, native folder chooser and explicit review. No standalone Keep window is needed.
 
-At the offline main menu, press **F9** and choose **Load** or **Unload**. Use **Up** and **Down** to change priority. Hover over a conflict warning to see which file wins. **Reset session** restores the startup selection. Use the built-in MODS page for mods already active at startup.
+At the offline main menu, click **WING SYNC** (or press the **F9** default shortcut) and choose **Load** or **Unload**. Use **Up** and **Down** to change priority. Hover over a conflict warning to see which file wins. **Reset session** restores the startup selection. Use the built-in MODS page for mods already active at startup.
 
 Live loading supports JSON-only callsigns, guns, shields and custom mission data. The live session is limited to 32 mods, 2,048 files and 16 MiB of data across all layers. Larger supported packages are staged for restart instead of hot-loaded. Assets, native research trees, namespaced JSON patches and changes to startup mods require a restart. Switching during a mission is disabled.
 
@@ -34,7 +34,7 @@ Live loading supports JSON-only callsigns, guns, shields and custom mission data
 
 For 0.7.12, install **v0.4.2-preview on both PCs** for the same resource rules. The direct wire protocol did not change from the 0.7.12 v0.3.0 candidate; mixed helper builds are not supported because older clients will reject newly eligible resource packs. The 0.7.9 builds target a separate game version and must not be mixed in.
 
-**Host** — Open **F9 → Host sharing**, enable sharing and select the mod IDs you have permission to distribute. Save and host normally. Active data mods are listed, along with approved TSF Builder mods. Players must supply matching copies of local-only entries, including the game's bundled examples.
+**Host** — Open **WING SYNC → Host sharing**, enable sharing and select the mod IDs you have permission to distribute. Save and host normally. Active data mods are listed, along with approved TSF Builder mods. Players must supply matching copies of local-only entries, including the game's bundled examples.
 
 **Guest** — Go to **MULTIPLAYER → JOIN WING**. Pick the flow that fits your loadout.
 
@@ -56,17 +56,17 @@ For optional static hosting, `NDIV-ModSync.exe` can export a `.ndivmods` package
 
 ## Storage and recovery
 
-Live session layers revert after returning to the offline menu. Before joining, use **F9 → Reset session** to undo a prepared live setup. A restart-based session keeps the new selection until you quit **NDIV completely**. Avoid changing the startup mod list while it is active. If you use a custom machine, switch back to a locally available machine before exiting. Wing Sync restores mod files and load order. It does not roll back saved loadouts or progress.
+Live session layers revert after returning to the offline menu. Before joining, use **WING SYNC → Reset session** to undo a prepared live setup. A restart-based session keeps the new selection until you quit **NDIV completely**. Avoid changing the startup mod list while it is active. If you use a custom machine, switch back to a locally available machine before exiting. Wing Sync restores mod files and load order. It does not roll back saved loadouts or progress.
 
 Wing Sync keeps its own preferences, permissions, downloads and recovery journals in `ModSync\Data`. Do not share that folder. A restart-based session can temporarily switch ZIPs in the game's `mods` directory and its mod selection in `settings.cfg`. After NDIV exits, allow a few seconds for restoration.
 
-If a session is interrupted, close NDIV and open `ModSync\NDIV-ModSync.exe` → **Restore setup** before uninstalling. Keep the folder until restoration succeeds. Run **Uninstall.cmd** after an interrupted portable launch if the registration remains. Setup errors appear in `ModSync\last-error.txt`. For a sync issue, use **F9 → Copy support log** or open `ModSync\Data\diagnostics.log` and `diagnostics.previous.log`. These two bounded files (128 KiB each) contain UTC timestamps, versions, anonymous session IDs, transfer and verification outcomes, and restart/rollback events, but no room passwords, network addresses or local paths. Review before sharing.
+If a session is interrupted, close NDIV and open `ModSync\NDIV-ModSync.exe` → **Restore setup** before uninstalling. Keep the folder until restoration succeeds. Run **Uninstall.cmd** after an interrupted portable launch if the registration remains. Setup errors appear in `ModSync\last-error.txt`. For a sync issue, use **WING SYNC → Copy support log** or open `ModSync\Data\diagnostics.log` and `diagnostics.previous.log`. These two bounded files (128 KiB each) contain UTC timestamps, versions, anonymous session IDs, transfer and verification outcomes, and restart/rollback events, but no room passwords, network addresses or local paths. Review before sharing.
 
 
 
 ### Keep a downloaded mod
 
-From the offline main menu, open **F9 → Keep downloads**. Select cached downloads and choose a destination inside the game. Nothing is kept as an installed mod by default. New live-session downloads and restored restart-session downloads are available while their verified local cache exists.
+From the offline main menu, open **WING SYNC → Keep downloads**. Select cached downloads and choose a destination inside the game. Nothing is kept as an installed mod by default. New live-session downloads and restored restart-session downloads are available while their verified local cache exists.
 
 Select explicitly, then review the mod IDs, versions, destination, and any missing dependencies that will be included. Wing Sync revalidates the cached data before saving each normal ZIP with its root `mod.json`. Existing identical content is reused; conflicting IDs or filenames are refused. It never re-enables a mod or changes load order on its own.
 

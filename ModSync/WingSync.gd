@@ -42,6 +42,7 @@ var share_enabled: CheckBox
 var share_rows: VBoxContainer
 var chinese := false
 var shortcut_selector: OptionButton
+var menu_entry: Button
 var review: Window
 var review_allowed := false
 var sync_only := false
@@ -169,6 +170,7 @@ func _switch_language():
         message.text=_t("Could not save the language preference.","无法保存语言偏好。")
         return
     chinese=not chinese
+    _refresh_menu_entry_hint()
     settings.store_string("zh_CN" if chinese else "en")
     settings.close()
     live.chinese=chinese
@@ -219,6 +221,7 @@ func _install():
     _hide_notice()
 
     _build_transfer_panel(layer)
+    _build_menu_entry(layer)
     get_tree().root.size_changed.connect(_relayout)
     _relayout()
     var engine = load(base.path_join("LiveMods.gd"))
@@ -232,6 +235,57 @@ func _install():
         keep_ui=keep_script.new()
         add_child(keep_ui)
         keep_ui.setup(self)
+
+# A single compact, mouse-only launcher on the same native menu canvas. It
+# never adds a screen-sized input target or changes another mod's key bindings.
+func _build_menu_entry(layer: CanvasLayer):
+    if is_instance_valid(menu_entry): return
+    menu_entry=Button.new()
+    menu_entry.name="WingSyncMenuButton"
+    menu_entry.text="WING SYNC"
+    menu_entry.theme=_ui_theme()
+    menu_entry.add_theme_font_size_override("font_size",16)
+    menu_entry.add_theme_color_override("font_color",Color("F5C567"))
+    menu_entry.add_theme_stylebox_override("normal",_surface("172534","B48B4B",4,8))
+    menu_entry.add_theme_stylebox_override("hover",_surface("30485C","F5C567",4,8))
+    menu_entry.focus_mode=Control.FOCUS_NONE
+    menu_entry.mouse_filter=Control.MOUSE_FILTER_STOP
+    menu_entry.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    menu_entry.custom_minimum_size=Vector2(150,40)
+    layer.add_child(menu_entry)
+    menu_entry.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+    menu_entry.pressed.connect(func():
+        if _menu_entry_available(): _open_sheet())
+    _refresh_menu_entry_hint()
+    menu_entry.hide()
+
+func _refresh_menu_entry_hint():
+    if is_instance_valid(menu_entry):
+        menu_entry.tooltip_text=_t("Open Wing Sync mod manager (", "打开 Wing Sync MOD 管理器（")+menu_shortcut+_t(")","）")
+
+func _menu_entry_available() -> bool:
+    var scene=get_tree().current_scene
+    return scene!=null and scene==get_node_or_null("/root/Menu") and live!=null and _idle() \
+        and (not is_instance_valid(sheet) or not sheet.visible) \
+        and (not is_instance_valid(share_dialog) or not share_dialog.visible) \
+        and (not is_instance_valid(review) or not review.visible)
+
+func _update_menu_entry():
+    if not is_instance_valid(menu_entry): return
+    if not _menu_entry_available():
+        if menu_entry.visible: menu_entry.hide()
+        return
+    var bounds: Rect2=get_viewport().get_visible_rect()
+    # Main-menu options are on the right. The native room selector instead
+    # has its title top-left and toolbar bottom-left, so use its free lower-right.
+    var at: Vector2=bounds.position+Vector2(18,18)
+    if is_instance_valid(browser) and browser.visible:
+        at=bounds.end-Vector2(168,58)
+    elif is_instance_valid(notice_panel) and notice_panel.visible:
+        at.y=maxf(at.y,notice_panel.get_rect().end.y+8)
+    menu_entry.position=at
+    menu_entry.size=Vector2(150,40)
+    menu_entry.visible=bounds.encloses(menu_entry.get_rect())
 
 func _build_transfer_panel(layer: CanvasLayer):
     transfer_panel=PanelContainer.new()
@@ -654,6 +708,7 @@ func _stop_server():
     sharing = false
 
 func _process(_dt):
+    _update_menu_entry()
     var now := Time.get_ticks_msec()
     if now<tick or not is_instance_valid(banner): return
     tick = now+150
@@ -767,6 +822,7 @@ func _set_menu_shortcut(index: int):
         message.text=_t("Could not save the menu shortcut. The previous shortcut is still active.","无法保存菜单快捷键，仍使用原快捷键。")
         return
     menu_shortcut=choice
+    _refresh_menu_entry_hint()
     message.text=_t("Menu shortcut saved: ","已保存菜单快捷键：")+menu_shortcut
 
 func _menu_key(event) -> bool:
@@ -852,6 +908,7 @@ func _open_sheet():
     message.text=_t("Changes last for this session. Use the game's MODS menu for startup mods.","热加载仅本次有效。启动 MOD 请到原版 MODS 菜单管理。")
     _list_mods()
     _fit(sheet,Vector2i(860,600),true)
+    _update_menu_entry()
 
 func _list_mods():
     for child in rows.get_children():

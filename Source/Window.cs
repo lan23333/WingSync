@@ -61,7 +61,7 @@ namespace WingSync {
             TextAt(this,"For NDIV "+Check.GameVersion,575,21,155,10,false);
             joinTab=Btn(this,"Join",24,61,140,()=>Tab(false));
             hostTab=Btn(this,"Host",172,61,140,()=>Tab(true));
-            Btn(this,"Keep in game",326,61,154,()=>Info("Open NDIV, press F9 (default), then Keep downloads. Permanent installs are reviewed before exiting the game."));
+            Btn(this,"Keep in game",326,61,154,()=>Info("Open NDIV, click WING SYNC, then Keep downloads. F9 is the default shortcut. Permanent installs are reviewed before exiting the game."));
             recover=Btn(this,"Restore setup",570,61,146,Recover);
             Put(this,new Panel{BackColor=blue},24,108,692,1);
             Put(this,guest,24,116,692,416);
