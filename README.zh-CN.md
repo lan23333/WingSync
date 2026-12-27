@@ -6,7 +6,7 @@
 
 | 游戏版本 | Wing Sync 下载 |
 | --- | --- |
-| 0.7.12-alpha | [v0.4.1-preview（Windows x64 预览版）](https://github.com/lan23333/WingSync/releases/tag/v0.4.1-preview) |
+| 0.7.12-alpha | [v0.4.2-preview（Windows x64 预览版）](https://github.com/lan23333/WingSync/releases/tag/v0.4.2-preview) |
 | 0.7.9-alpha | [v0.2.0（Windows x64）](https://github.com/lan23333/WingSync/releases/tag/v0.2.0) |
 
 联机双方必须使用同一兼容版本。0.7.11 和 0.7.13 尚未验证。0.7.12 请参阅预览版发行说明；下方主分支指南适用于 v0.2.0 / 0.7.9。
@@ -16,7 +16,7 @@
 
 ## 预览版实机截图
 
-以下为 v0.4.1-preview 在独立 NDIV 0.7.12-alpha 测试环境中的实际游戏截图。传输使用合成测试数据与本机回环，并非真实双机联机。
+以下为独立 NDIV 0.7.12-alpha 实机截图，使用合成测试 MOD。F8、预览、下载截图来自 v0.4.1，原生永久保留流程来自 v0.4.2；未在真实双机联机环境中拍摄。
 
 **F8 会话管理：** 新的两行操作栏。
 
@@ -30,9 +30,17 @@
 
 ![Wing Sync 实时下载进度](docs/screenshots/v0.4.1/03-transfer.png)
 
-**保留下载：** 统一配色的双语窗口，明确选择要保留的 MOD。
+**保留下载：** 完全使用游戏内原生 Godot 界面，选择缓存 MOD 及保存位置，不再弹出 Windows 窗口。
 
-![Wing Sync 保留下载](docs/screenshots/v0.4.1/04-keep.png)
+![Wing Sync 原生永久保留界面](docs/screenshots/v0.4.2/01-native-keep.png)
+
+**永久安装复核：** 显示精确文件哈希和依赖；需明确确认安装并退出游戏（中文 960×540）。
+
+![Wing Sync 永久安装复核](docs/screenshots/v0.4.2/02-review-zh.png)
+
+**下次启动回执：** 退出游戏后才写入，MOD 不会自动启用。
+
+![Wing Sync 安装回执](docs/screenshots/v0.4.2/03-installed-receipt.png)
 
 **传输中断：** 960×540 下的中文错误提示。
 
