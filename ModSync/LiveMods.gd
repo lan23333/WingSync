@@ -14,6 +14,8 @@ var chinese := false
 var root: String
 const CALLS := "data/player_callsigns.json"
 const LIMIT := 16*1024*1024
+const FILE_LIMIT := 2048
+const MOD_LIMIT := 32
 
 func _t(english: String, zh: String) -> String:
     return zh if chinese else english
@@ -38,7 +40,7 @@ func _fail(reason: String) -> Dictionary:
     fault = reason
     return {}
 
-func read_layer(source: String, expected: String) -> Dictionary:
+func read_layer(source: String, expected: String, byte_budget:=LIMIT, file_budget:=FILE_LIMIT) -> Dictionary:
     if not source.is_absolute_path() or not FileAccess.file_exists(source) and not DirAccess.dir_exists_absolute(source):
         return _fail(_t("Mod file missing.","找不到 MOD 文件。"))
     var folder := DirAccess.dir_exists_absolute(source)
@@ -63,9 +65,10 @@ func read_layer(source: String, expected: String) -> Dictionary:
     for path in paths:
         if path.ends_with("/") or path in ["mod.json","README.txt","CHANGELOG.txt"]: continue
         if not _permitted(path,meta.id) or payload.has(path): return _fail(_t("Restart required for ","此文件需重启：")+path)
+        if payload.size()>=file_budget: return _fail(_t("Restart required: too many live files (2,048 per session).","需要重启：热加载会话最多 2,048 个文件。"))
         var bytes := FileAccess.get_file_as_bytes(source.path_join(path)) if folder else archive.read_file(path)
         amount += bytes.size()
-        if amount>LIMIT or payload.size()>=512: return _fail(_t("Live loading supports up to 16 MiB and 512 files per mod.","热加载限制为 16 MiB、512 个文件。"))
+        if amount>byte_budget: return _fail(_t("Restart required: live data exceeds 16 MiB per session.","需要重启：热加载数据超过每会话 16 MiB。"))
         var json = JSON.parse_string(bytes.get_string_from_utf8().trim_prefix("\ufeff"))
         if not json is Dictionary: return _fail(_t("Invalid JSON object in ","不是有效的 JSON 对象：")+path)
         if path==CALLS and not json.get("groups") is Array: return _fail(_t("The callsign list needs a groups field.","呼号表缺少 groups。"))
@@ -122,6 +125,14 @@ func _write(target: Dictionary) -> bool:
 
 func apply(next: Array) -> bool:
     fault=""
+    var files := 0
+    var bytes := 0
+    for item in next:
+        files+=item.payload.size()
+        for data in item.payload.values(): bytes+=data.size()
+    if files>FILE_LIMIT or bytes>LIMIT or next.size()>MOD_LIMIT:
+        fault=_t("Restart required: the session supports 32 mods, 2,048 files or 16 MiB live.","需要重启：热加载会话上限为 32 个 MOD、2,048 个文件及 16 MiB。")
+        return false
     var data := _content(next)
     var previous := _content(layers)
     var touched := previous.duplicate()
@@ -137,7 +148,7 @@ func apply(next: Array) -> bool:
         if not previous.has(p): previous[p]=originals[p]
         if not data.has(p): data[p]=originals[p]
         if data[p]!=null: total+=data[p].size()
-    if total>LIMIT or next.size()>32:
+    if total>LIMIT:
         fault=_t("The session limit is 32 mods or 16 MiB of data.","超出热加载容量。")
         return false
     if not _write(data):
@@ -166,6 +177,9 @@ func toggle(item: Dictionary) -> bool:
 
 func remote(items: Array, token: String) -> bool:
     var next: Array=[]
+    var bytes_left:=LIMIT
+    var files_left:=FILE_LIMIT
+    if items.size()>MOD_LIMIT: return false
     for i in items.size():
         if items[i] is Dictionary and items[i].get("path","")=="":
             temporary_zips.append(root.path_join("wing-"+token+"-"+str(i)+".zip"))
@@ -176,8 +190,10 @@ func remote(items: Array, token: String) -> bool:
         if path=="":
             path=root.path_join("wing-"+token+"-"+str(i)+".zip")
         elif not path.begins_with(mods.dir+"/"): return false
-        var layer:=read_layer(path,info.id)
+        var layer:=read_layer(path,info.id,bytes_left,files_left)
         if layer.is_empty(): return false
+        files_left-=layer.payload.size()
+        for data in layer.payload.values(): bytes_left-=data.size()
         next.append(layer)
     return apply(next)
 

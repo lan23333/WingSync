@@ -17,6 +17,12 @@ var sharing := false
 var was_host := false
 var tick := 0
 var banner: Label
+var transfer_panel: PanelContainer
+var transfer_title: Label
+var transfer_bar: ProgressBar
+var transfer_detail: Label
+var transfer_bytes := 0
+var transfer_sample_at := 0
 var hide_after := 0
 var resume_info := ""
 var expected := ""
@@ -89,12 +95,86 @@ func _install():
     banner.add_theme_color_override("font_outline_color",Color("09171E"))
     banner.add_theme_color_override("font_color", Color("F9CB74"))
     banner.hide()
+    _build_transfer_panel(layer)
     var engine = load(base.path_join("LiveMods.gd"))
     if engine!=null:
         live=engine.new()
         live.chinese=chinese
         live.setup(get_tree())
     _bind_menu()
+
+func _build_transfer_panel(layer: CanvasLayer):
+    transfer_panel=PanelContainer.new()
+    transfer_panel.name="WingSyncTransfer"
+    transfer_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    layer.add_child(transfer_panel)
+    transfer_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+    transfer_panel.offset_left=-285
+    transfer_panel.offset_right=285
+    transfer_panel.offset_top=74
+    var style=StyleBoxFlat.new()
+    style.bg_color=Color("101C29")
+    style.border_color=Color("51697B")
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(7)
+    for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: style.set_content_margin(side,14)
+    transfer_panel.add_theme_stylebox_override("panel",style)
+    var stack=VBoxContainer.new()
+    stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    stack.add_theme_constant_override("separation",8)
+    transfer_panel.add_child(stack)
+    transfer_title=Label.new()
+    transfer_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    transfer_title.add_theme_color_override("font_color",Color("F5C567"))
+    stack.add_child(transfer_title)
+    transfer_bar=ProgressBar.new()
+    transfer_bar.custom_minimum_size.y=22
+    transfer_bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    stack.add_child(transfer_bar)
+    transfer_detail=Label.new()
+    transfer_detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    stack.add_child(transfer_detail)
+    transfer_panel.hide()
+
+func _transfer_started():
+    banner.hide()
+    transfer_bytes=0
+    transfer_sample_at=Time.get_ticks_msec()
+    transfer_title.text=_t("WING SYNC   /   Preparing transfer","WING SYNC   /   正在准备传输")
+    transfer_bar.value=0
+    transfer_bar.show_percentage=false
+    transfer_detail.text=_t("Waiting for the host…","正在等待房主 …")
+    transfer_panel.show()
+
+func _transfer_update(now: int):
+    if not transfer_panel.visible: return
+    var path:=_file(token,"progress")
+    if not FileAccess.file_exists(path): return
+    var data=JSON.parse_string(FileAccess.get_file_as_string(path))
+    if not data is Dictionary: return
+    var stage: String=str(data.get("stage",""))
+    var received: int=int(data.get("received",0))
+    var total: int=int(data.get("total",0))
+    if total<0 or received<transfer_bytes or received>total: return
+    if received>transfer_bytes:
+        transfer_bytes=received
+        transfer_sample_at=now
+    transfer_bar.show_percentage=total>0
+    transfer_bar.value=100.0*received/total if total>0 else 0.0
+    var bytes: String=_size(received)+" / "+_size(total) if total>0 else ""
+    if stage=="download":
+        transfer_title.text=_t("WING SYNC   /   Downloading mods","WING SYNC   /   正在下载 MOD")
+        var rate: float=maxf(0.0,float(data.get("rate",0)))
+        if now-transfer_sample_at>2500: rate=0.0
+        var speed: String="%.2f MiB/s" % (rate/1048576.0) if rate>0 else "— MiB/s"
+        var eta: String=str(ceili((total-received)/rate))+" s" if rate>0 else "—"
+        transfer_detail.text=bytes+"   ·   "+speed+"   ·   "+_t("ETA ","剩余 ")+eta
+    elif stage=="verify":
+        transfer_title.text=_t("WING SYNC   /   Verifying files","WING SYNC   /   正在校验文件")
+        transfer_detail.text=bytes
+    elif stage=="prepare":
+        transfer_title.text=_t("WING SYNC   /   Preparing mods","WING SYNC   /   正在准备 MOD")
+        transfer_detail.text=bytes
 
 func _notice(message: String, seconds := 6):
     if not is_instance_valid(banner): return
@@ -169,12 +249,14 @@ func _id() -> String:
 func _file(id: String, suffix: String) -> String:
     return base.path_join("Data/wing-"+id+"."+suffix)
 
-func _flag(id: String, suffix: String) -> bool:
-    var stream = FileAccess.open(_file(id,suffix),FileAccess.WRITE)
+func _flag(id: String, suffix: String, value:="1") -> bool:
+    var path:=_file(id,suffix)
+    var part:=path+".writing"
+    var stream = FileAccess.open(part,FileAccess.WRITE)
     if not stream: return false
-    stream.store_string("1")
+    stream.store_string(value)
     stream.close()
-    return true
+    return DirAccess.rename_absolute(part,path)==OK
 
 func _reply(id: String,suffix:="reply") -> String:
     var path := _file(id,suffix)
@@ -356,12 +438,13 @@ func _decide(accept: bool):
         _continue_native(_t("ERROR Cannot save the decision. Sync canceled.","ERROR 无法保存确认结果，已取消。"))
         return
     deadline=Time.get_ticks_msec()+(300000 if accept else 5000)
-    if accept: _notice(_t("Checking and applying mods…","正在校验并应用 MOD …"),300)
+    if accept: _transfer_started()
 
 func _continue_native(result: String):
     var args := pending
     pending = []
     token = ""
+    if is_instance_valid(transfer_panel): transfer_panel.hide()
     _dismiss()
     if result=="CANCEL":
         _notice(_t("Sync canceled. No changes made.","已取消同步，未进行更改。"),3)
@@ -425,6 +508,7 @@ func _process(_dt):
     if is_instance_valid(browser) and browser.visible: _decorate()
     if not token.is_empty():
         var result := _reply(token)
+        if result.is_empty(): _transfer_update(now)
         if result.is_empty() and not is_instance_valid(review):
             var prompt:=_reply(token,"preview")
             if not prompt.is_empty():
@@ -441,7 +525,7 @@ func _process(_dt):
         if result.begins_with("LIVE "):
             var items = JSON.parse_string(result.substr(5))
             if live!=null and items is Array and _offline() and live.remote(items,token):
-                _flag(token,"done")
+                _flag(token,"done","applied")
                 _continue_native("LOADED")
                 return
             result = "RESTART"
@@ -454,6 +538,7 @@ func _process(_dt):
                 _continue_native(_t("ERROR Couldn't confirm the switch. Keeping your setup.","ERROR 未能确认切换，保留原配置。"))
                 return
             token = ""
+            transfer_panel.hide()
             pending.clear()
             _notice(_t("Restarting NDIV to apply mods. Choose your machine after restart.","游戏将自动重启，请在重启后选择机甲。") if sync_only else _t("Applying host mods. NDIV will restart and rejoin automatically.","正在应用房主 MOD，游戏将自动重启并重新加入 …"))
             print("WingSync: staging verified, restarting")
@@ -571,6 +656,7 @@ func _open_sheet():
             if not _idle() or not FileAccess.file_exists(worker): return
             if OS.create_process(worker,["--keep"],false)<1:
                 message.text=_t("Could not open Keep downloads.","无法打开下载保留窗口。")))
+        buttons.add_child(_button(_t("Copy support log","复制诊断日志"),_copy_diagnostics))
         buttons.add_child(_button(_t("Close","返回游戏"),sheet.hide))
     message.text=_t("Changes last for this session. Use the game's MODS menu to manage startup mods.","不修改启动配置。已随游戏启动的 MOD 请在原版 MODS 中管理。")
     _list_mods()
@@ -630,6 +716,19 @@ func _shift(id: String, delta: int):
     saved_layers=[]
     message.text=_t("Order updated. Hover over a warning to see which mod takes priority.","顺序已更新。悬停在冲突项目上可查看生效的 MOD。") if live.move_layer(id,delta) else live.fault
     _list_mods()
+
+func _copy_diagnostics():
+    var parts:=PackedStringArray()
+    for name in ["diagnostics.previous.log","diagnostics.log"]:
+        var f:=FileAccess.open(base.path_join("Data").path_join(name),FileAccess.READ)
+        if not f: continue
+        if f.get_length()<=131072: parts.append(f.get_as_text())
+        f.close()
+    if parts.is_empty():
+        message.text=_t("No support log yet. Run a sync first.","暂无诊断日志，请先执行一次同步。")
+        return
+    DisplayServer.clipboard_set("\n".join(parts))
+    message.text=_t("Support log copied. Review it before you paste it into a report.","已复制诊断日志，请检查后再粘贴到问题反馈中。")
 
 func _sharing_options():
     if not _idle(): return

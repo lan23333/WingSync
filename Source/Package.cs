@@ -49,7 +49,7 @@ namespace WingSync {
             Check.That(uri.Fragment=="","Use an HTTPS link without a # fragment.");
             return uri.AbsoluteUri+"#sha256="+digest;
         }
-        private static byte[] Download(string url,Action<string> status,int start=0,int count=0) {
+        private static byte[] Download(string url,Action<string> status,int start=0,int count=0,Action<long,long> progress=null,long expected=-1) {
             Uri uri=Link(url);
             string pin=uri.Fragment;
             Check.That(pin=="" || Regex.IsMatch(pin,@"\A#sha256=[a-fA-F0-9]{64}\z"),"Invalid link checksum.");
@@ -81,9 +81,12 @@ namespace WingSync {
                         byte[] buffer=new byte[65536];
                         int n;
                         long last=-1;
+                        if(progress!=null) progress(0,expected);
                         while((n=src.Read(buffer,0,buffer.Length))>0) {
                             Check.That(ms.Length+n<=MaxBytes,"Download stopped. Package too large.");
+                            Check.That(expected<0 || ms.Length+n<=expected,"Package size differs from the reviewed manifest.");
                             ms.Write(buffer,0,n);
+                            if(progress!=null) progress(ms.Length,expected);
                             if(ms.Length>=Magic.Length) Check.That(ms.GetBuffer().Take(Magic.Length).SequenceEqual(Magic),
                                 "This link did not return a package. Use a direct link or download the file in a browser.");
                             if(ms.Length/Check.MiB!=last) {
@@ -91,6 +94,7 @@ namespace WingSync {
                                 status("Received "+last+" MiB"+(resp.ContentLength>0?" / "+Math.Ceiling(resp.ContentLength/(double)Check.MiB)+" MiB":""));
                             }
                         }
+                        Check.That(expected<0 || ms.Length==expected,"Transfer incomplete. Try syncing again.");
                         byte[] bytes=ms.ToArray();
                         Check.That(pin=="" || Check.Hash(bytes)==pin.Substring(8).ToLowerInvariant(),"Package checksum differs from the host's link. Sync canceled.");
                         return bytes;
@@ -99,14 +103,17 @@ namespace WingSync {
             }
             throw new InvalidDataException("Too many redirects. Download the package manually.");
         }
-        public static Plan Fetch(string source,Session session,Action<Plan> approve) {
+        public static Plan Fetch(string source,Session session,Action<Plan> approve,Action<string,long,long> progress=null) {
             var prefix=Download(source,t=>{},0,Magic.Length+4);
             int length=BitConverter.ToInt32(prefix,Magic.Length);
             Check.That(prefix.Take(Magic.Length).SequenceEqual(Magic) && length>0 && length<=MaxHeader,"Invalid package header.");
             var header=Download(source,t=>{},prefix.Length,length);
             var plan=session.Review(header,approve);
             if(plan.Matches) return plan;
-            var bytes=Download(source,t=>{});
+            long total=prefix.Length+length+plan.catalog.mods.Sum(m=>(long)m.size);
+            Action<long,long> report=progress==null?null:new Action<long,long>((received,size)=>progress("download",received,size));
+            var bytes=Download(source,t=>{},progress:report,expected:total);
+            if(progress!=null) progress("verify",bytes.LongLength,total);
             Check.That(bytes.Take(prefix.Length+length).SequenceEqual(prefix.Concat(header)),"Package changed. Review the list again.");
             using(var ms=new MemoryStream(bytes,false)) {
                 var result=Read(ms,session,t=>{},true);

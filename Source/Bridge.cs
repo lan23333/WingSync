@@ -51,7 +51,7 @@ namespace WingSync {
                 }
             } finally {listener.Stop();}
         }
-        static byte[] Request(string host,int port,byte[] approved,Plan plan) {
+        static byte[] Request(string host,int port,byte[] approved,Plan plan,Action<string,long,long> progress=null) {
             IPAddress addr;
             bool ip=IPAddress.TryParse(host,out addr);
             using(var client=new TcpClient(ip?addr.AddressFamily:AddressFamily.InterNetwork)) {
@@ -72,20 +72,72 @@ namespace WingSync {
                     var request=plan.catalog.mods.Select(x=>(byte)(plan.needed.Contains(x)?1:0)).ToArray();
                     stream.Write(request,0,request.Length);
                     long budget=Check.MaxExpanded;
-                    foreach(var item in plan.needed)
-                        item.Payload=Mods.Verified(item,Check.Read(stream,item.size,Check.MaxPack),ref budget);
+                    long received=0,total=plan.needed.Sum(x=>(long)x.size);
+                    if(progress!=null) progress("download",0,total);
+                    foreach(var item in plan.needed) {
+                        byte[] payload=Check.Read(stream,item.size,Check.MaxPack,n=>{
+                            received+=n;
+                            if(progress!=null) progress("download",received,total);
+                        });
+                        if(progress!=null) progress("verify",received,total);
+                        item.Payload=Mods.Verified(item,payload,ref budget);
+                    }
                     return bytes;
                 }
             }
         }
-        public static Plan Fetch(string host,int port,Session session,Action<Plan> approve) {
+        public static Plan Fetch(string host,int port,Session session,Action<Plan> approve,Action<string,long,long> progress=null) {
             var header=Request(host,port,null,null);
             if(header==null) return null;
             var plan=session.Review(header,approve);
             if(plan.needed.Count>0)
-                Check.That(Request(host,port,header,plan)!=null,"Host disconnected. Sync canceled.");
+                Check.That(Request(host,port,header,plan,progress)!=null,"Host disconnected. Sync canceled.");
             return plan;
         }
+    }
+
+    // Worker-local telemetry only; this does not change the network protocol. The reply file
+    // remains the authority for success or failure. The game polls a tiny atomic snapshot.
+    internal sealed class TransferProgress : IDisposable {
+        [DataContract]
+        internal sealed class Snapshot {
+            [DataMember] public string stage;
+            [DataMember] public long received,total;
+            [DataMember] public double rate;
+        }
+        readonly string path;
+        readonly Stopwatch clock=Stopwatch.StartNew();
+        readonly Snapshot latest=new Snapshot();
+        double published=-1000, sampled;
+        long sampledBytes;
+        string stage;
+        public TransferProgress(string path) {this.path=path;}
+        public void Update(string phase,long received,long total) {
+            double now=clock.Elapsed.TotalSeconds;
+            double elapsed=now-sampled;
+            if(phase=="download" && elapsed>=0.2) {
+                double current=(received-sampledBytes)/elapsed;
+                latest.rate=latest.rate>0?0.65*latest.rate+0.35*current:current;
+                sampled=now;sampledBytes=received;
+            }
+            latest.stage=phase;latest.received=received;latest.total=total;
+            if(stage==phase && now-published<0.2) return;
+            string part=path+".writing";
+            try {
+                Check.WriteNew(part,Check.Encode(latest));
+                try {
+                    if(File.Exists(path)) File.Replace(part,path,null,true);
+                    else File.Move(part,path);
+                } finally {Delete(part);}
+                published=now;stage=phase;
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+        public long Bytes {get{return latest.received;}}
+        public void Prepare() {Update("prepare",latest.received,latest.total);}
+        static void Delete(string name) {
+            try {File.Delete(name);} catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+        public void Dispose() {Delete(path);}
     }
 
     internal static class Bridge {
@@ -184,8 +236,8 @@ namespace WingSync {
             }
             cat.mods=cat.mods.Where(m=>m.data || m.size>0).ToArray();
         }
-        static void Play(Session session,Plan plan,string resume,bool headless) {
-            session.Apply(plan);
+        static void Play(Session session,Plan plan,string resume,bool headless,Diagnostics diagnostics) {
+            session.Apply(plan,diagnostics);
             try {
                 var start=new ProcessStartInfo(Path.Combine(session.Root,"NDIV.exe")) {
                     UseShellExecute=false, WorkingDirectory=session.Root
@@ -196,18 +248,26 @@ namespace WingSync {
                 if(headless) start.Arguments="--headless --render-thread safe --quit-after 650";
                 using (var child=Process.Start(start)) {
                     start.EnvironmentVariables.Remove("NDIV_WING_RESUME");
+                    diagnostics.Record(DiagnosticEvent.restart_started);
                     child.WaitForExit();
+                    diagnostics.Record(DiagnosticEvent.game_exited);
                 }
                 Thread.Sleep(2500);
                 while(Process.GetProcessesByName("NDIV").Length>0) Thread.Sleep(1250);
-            } finally {session.Restore();}
+            } finally {session.Restore(false,diagnostics);}
         }
-        static bool WaitForExit(Process game,string token) {
+        static bool WaitForExit(Process game,string token,Diagnostics diagnostics) {
             string ack=ReplyFile(token)+".go";
             string live=ReplyFile(token)+".done";
             var watch=Stopwatch.StartNew();
             while(!File.Exists(ack) && watch.Elapsed.TotalSeconds<30) {
-                if(File.Exists(live)) {File.Delete(live);return false;}
+                if(File.Exists(live)) {
+                    Check.Plain(live);
+                    bool applied=new FileInfo(live).Length==7 && File.ReadAllText(live,Check.Utf8)=="applied";
+                    File.Delete(live);
+                    diagnostics.Record(applied?DiagnosticEvent.live_applied:DiagnosticEvent.live_canceled);
+                    return false;
+                }
                 Thread.Sleep(100);
             }
             Check.That(File.Exists(ack),"Switch canceled.");
@@ -219,6 +279,8 @@ namespace WingSync {
         public static int Run(string[] args) {
             string token=null;
             bool replied=false;
+            TransferProgress progress=null;
+            Diagnostics diagnostics=null;
             try {
                 Check.That(args.Length>=3 && Regex.IsMatch(args[2],@"\A[a-f0-9]{32}\z"),"Invalid sync session.");
                 token=args[2];
@@ -227,6 +289,7 @@ namespace WingSync {
                 var session=new Session(Root,Settings);
                 Directory.CreateDirectory(Data);
                 Check.Plain(Data);
+                diagnostics=new Diagnostics(Data);
                 using(var game=Process.GetProcessById(Int32.Parse(args[1]))) {
                     Check.That(String.Equals(game.MainModule.FileName,Path.Combine(Root,"NDIV.exe"),StringComparison.OrdinalIgnoreCase),"This request came from a different game installation.");
                     if(args[0]=="--serve") {
@@ -239,6 +302,7 @@ namespace WingSync {
                         var endpoint=new TcpListener(IPAddress.Any,Transfer.Port);
                         endpoint.Start(8);
                         Reply(token,"SERVING");replied=true;
+                        diagnostics.Record(DiagnosticEvent.share_started);
                         string stop=ReplyFile(token)+".stop";
                         Transfer.Serve(cat,endpoint,()=>!game.HasExited && !File.Exists(stop));
                         if(File.Exists(stop)) File.Delete(stop);
@@ -249,31 +313,43 @@ namespace WingSync {
                     Check.That(Uri.CheckHostName(host)!=UriHostNameType.Unknown && host.Length<=255,"Invalid host address.");
                     string src=Source(Path.Combine(Data,"sources.txt"),host);
                     var current=Ids(args[5]);
-                    Action<Plan> approve=p=>Review(p,game,token,args[6]=="prepare" || args[7]=="live",src!=null,current);
-                    Plan plan=src!=null?Package.Fetch(src,session,approve):Transfer.Fetch(host,Transfer.Port,session,approve);
-                    if(plan==null) {Reply(token,"VANILLA");return 0;}
+                    diagnostics.Record(DiagnosticEvent.join_started);
+                    Action<Plan> approve=p=>{
+                        diagnostics.Record(DiagnosticEvent.preview_ready);
+                        Review(p,game,token,args[6]=="prepare" || args[7]=="live",src!=null,current);
+                        diagnostics.Record(DiagnosticEvent.preview_allowed);
+                    };
+                    progress=new TransferProgress(ReplyFile(token)+".progress");
+                    Plan plan=src!=null?Package.Fetch(src,session,approve,progress.Update):Transfer.Fetch(host,Transfer.Port,session,approve,progress.Update);
+                    if(plan==null) {diagnostics.Record(DiagnosticEvent.host_unavailable);Reply(token,"VANILLA");return 0;}
+                    diagnostics.RecordTransfer(progress.Bytes);
+                    foreach(var item in plan.needed) diagnostics.RecordMod(item);
                     Check.That(!plan.catalog.all,"Automatic sync supports data mods only.");
+                    progress.Prepare();
                     session.Recheck(plan);
                     if(plan.Matches && plan.startup.SequenceEqual(current)) {
+                        diagnostics.Record(DiagnosticEvent.matching_setup);
                         Reply(token,"MATCH");return 0;
                     }
                     var staged=StageLive(session,plan,current,ReplyFile(token));
                     string response=staged==null?"RESTART":"LIVE "+Check.Utf8.GetString(Check.Encode(staged));
+                    diagnostics.Record(staged==null?DiagnosticEvent.restart_staged:DiagnosticEvent.live_staged);
                     Reply(token,response);replied=true;
-                    if(!WaitForExit(game,token)) {
+                    if(!WaitForExit(game,token,diagnostics)) {
                         if(staged!=null) Keep.SaveDownloads(session,plan);
                         return 0;
                     }
-                    Play(session,plan,resume,args[4]=="headless");
+                    Play(session,plan,resume,args[4]=="headless",diagnostics);
                     return 0;
                 }
             } catch(Exception e) {
                 try {
                     if(!replied && token!=null) Reply(token,e is OperationCanceledException?"CANCEL":"ERROR "+e.Message);
-                    else File.WriteAllText(Path.Combine(Home,"last-error.txt"),DateTime.Now+" "+e.Message);
+
                 } catch(Exception) {}
+                if(diagnostics!=null) diagnostics.Error(e is OperationCanceledException?DiagnosticEvent.preview_canceled:DiagnosticEvent.failed,e);
                 return 1;
-            }
+            } finally {if(progress!=null) progress.Dispose();}
         }
     }
 }

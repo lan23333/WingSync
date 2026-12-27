@@ -1,5 +1,11 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '0.3.0')
+param([ValidatePattern('^\d+\.\d+\.\d+(?:-preview)?$')][string]$Version)
 $ErrorActionPreference = 'Stop'
+$versionDeclaration = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Mods.cs') -Raw
+$versionMatch = [regex]::Match($versionDeclaration, 'WingVersion\s*=\s*"([^"]+)"')
+if (!$versionMatch.Success) { throw 'Wing Sync version missing in Mods.cs.' }
+$buildVersion = $versionMatch.Groups[1].Value
+if ($Version -and $Version -cne $buildVersion) { throw "Package version must match the helper build ($buildVersion)." }
+$Version = $buildVersion
 $repo = Split-Path -Parent $PSScriptRoot
 & (Join-Path $PSScriptRoot 'build.cmd')
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
@@ -9,7 +15,7 @@ $dist = Join-Path $repo 'dist'
 [void][IO.Directory]::CreateDirectory($dist)
 $target = Join-Path $dist "WingSync-v$Version-win-x64.zip"
 $files = @('ModSync/Install.cmd','ModSync/Play.cmd','ModSync/Uninstall.cmd',
-    'ModSync/NDIV-ModSync.exe','ModSync/LiveMods.gd','ModSync/WingSync.gd','README.md','README.zh-CN.md')
+    'ModSync/NDIV-ModSync.exe','ModSync/LiveMods.gd','ModSync/WingSync.gd','README.md','README.zh-CN.md','docs/native-asset-support.md')
 # Never zip a deployed folder. Keep this allowlist narrow even for a local build.
 $outFile = [IO.File]::Open($target,[IO.FileMode]::CreateNew)
 try {
@@ -18,7 +24,7 @@ try {
         foreach ($file in $files) {
             $source = Get-Item -LiteralPath (Join-Path $repo $file)
             if ($source.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link at $file" }
-            $entry = 'ModSync/' + $source.Name
+            $entry = if ($file.StartsWith('docs/')) { 'ModSync/' + $file } else { 'ModSync/' + $source.Name }
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$source.FullName,$entry)
         }
     } finally { $zip.Dispose() }

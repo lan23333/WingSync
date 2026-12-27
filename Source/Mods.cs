@@ -11,7 +11,7 @@ using System.Runtime.Serialization.Json;
 
 namespace WingSync {
     internal static class Check {
-        public const string GameVersion = "0.7.12";
+        public const string GameVersion = "0.7.12", WingVersion = "0.4.0-preview";
         public const int MiB = 1024 * 1024;
         public const int MaxPack = 256 * MiB, MaxExpanded = 512 * MiB, MaxCount = 128;
         public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false,true);
@@ -32,13 +32,14 @@ namespace WingSync {
         public static T Decode<T>(byte[] bytes) {
             using (var ms = new MemoryStream(bytes)) return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(ms);
         }
-        public static byte[] Read(Stream src, long count, int limit) {
+        public static byte[] Read(Stream src, long count, int limit, Action<int> received=null) {
             That(count >= 0 && count <= limit, "Invalid data length.");
             var b = new byte[(int)count];
             for (int pos = 0; pos < b.Length;) {
-                int n = src.Read(b,pos,b.Length-pos);
+                int n = src.Read(b,pos,received==null?b.Length-pos:Math.Min(65536,b.Length-pos));
                 if (n <= 0) throw new EndOfStreamException("Transfer incomplete. Try syncing again.");
                 pos += n;
+                if(received!=null) received(n);
             }
             return b;
         }

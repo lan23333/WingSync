@@ -230,6 +230,43 @@ namespace WingSync {
                 Console.WriteLine("COMPLETE "+count);
                 return 0;
             }
+            if(args[0]=="loop-progress") {
+                var fixture=Profile(root,"ProgressFixture"+Guid.NewGuid().ToString("N"),"\"progress_demo\"");
+                string folder=Add(fixture,"progress_demo","1","Transfer UI fixture");
+                File.Delete(Path.Combine(folder,"data","test.json"));
+                string missions=Child(Child(Path.Combine(folder,"data"),"custom_missions"),"progress_demo");
+                byte[] progressEntropy=new byte[4*1024*1024];
+                new Random(706).NextBytes(progressEntropy);
+                Write(missions,"progress_payload.json","{\"test\":\""+Convert.ToBase64String(progressEntropy)+"\"}");
+                for(int i=0;i<600;i++) Write(missions,"progress_"+i+".json","{}");
+                var progressCatalog=fixture.Host(false,true);
+                var header=Check.Encode(progressCatalog);
+                var progressListener=new TcpListener(IPAddress.Loopback,Transfer.Port);
+                progressListener.Start();
+                Console.WriteLine("LOOP READY "+progressCatalog.mods[0].size);
+                try {
+                    for(int i=0;i<2;i++) {
+                        using(var socket=progressListener.AcceptTcpClient())
+                        using(var stream=socket.GetStream()) {
+                            socket.ReceiveTimeout=10000;
+                            var hello=Check.Read(stream,Check.Utf8.GetByteCount("NDIV-MODS-ASK-2\n"),32);
+                            if(Check.Utf8.GetString(hello)!="NDIV-MODS-ASK-2\n") return 2;
+                            stream.Write(BitConverter.GetBytes(header.Length),0,4);
+                            stream.Write(header,0,header.Length);
+                            if(i==0) continue;
+                            if(stream.ReadByte()!=1) return 2;
+                            byte[] body=progressCatalog.mods[0].Payload;
+                            int end=args.Length>1 && args[1]=="broken"?body.Length/3:body.Length;
+                            for(int j=0;j<end;j+=65536) {
+                                stream.Write(body,j,Math.Min(65536,end-j));
+                                System.Threading.Thread.Sleep(55);
+                            }
+                        }
+                    }
+                } finally {progressListener.Stop();}
+                Console.WriteLine("LOOP COMPLETE");
+                return 0;
+            }
             if(args[0]=="loop" || args[0]=="loop-tsf" || args[0]=="loop-model") {
                 var example=Example(args[1]);
                 var fixture=Profile(root,"Local"+Guid.NewGuid().ToString("N"),"\"wing_test\"");
@@ -279,6 +316,44 @@ namespace WingSync {
                 Environment.SetEnvironmentVariable("APPDATA",profile);
                 Test(Bridge.Settings==Path.Combine(profile,@"Godot\app_userdata\NDIV\settings.cfg"),"respect explicit isolated profile path");
             } finally { Environment.SetEnvironmentVariable("APPDATA",oldAppData); }
+            var allowable=new Catalog{mods=Enumerable.Range(0,Check.MaxCount).Select(i=>new Item{id="pkg"+i,
+                size=0,version="1",digest=new string('a',64),data=true}).ToArray()};
+            allowable.Validate();
+            Test(allowable.mods.Length==128,"maximum approved catalog count accepted");
+            var tooMany=new Catalog{mods=allowable.mods.Concat(new[]{new Item{id="extra",size=0,version="1",digest=new string('a',64),data=true}}).ToArray()};
+            Reject(()=>tooMany.Validate(),"catalog count over limit rejected");
+            allowable.mods[0].size=Check.MaxPack;
+            allowable.Validate();
+            allowable.mods[1].size=1;
+            Reject(()=>allowable.Validate(),"combined compressed budget still enforced");
+            using(var zipTest=new MemoryStream()) {
+                using(var z=new ZipArchive(zipTest,ZipArchiveMode.Create,true)) {
+                    using(var entry=z.CreateEntry("mod.json").Open()) {
+                        byte[] manifest=Check.Utf8.GetBytes("{\"id\":\"entry_test\",\"version\":\"1\"}");
+                        entry.Write(manifest,0,manifest.Length);
+                    }
+                    for(int i=0;i<8192;i++) z.CreateEntry("data/entry"+i+".json");
+                }
+                long expanded=Check.MaxExpanded;
+                Reject(()=>Mods.Verified(new Item{id="entry_test"},zipTest.ToArray(),ref expanded),"ZIP entry budget still enforced");
+            }
+            var diagnosticType=typeof(Transfer).Assembly.GetType("WingSync.Diagnostics");
+            Test(diagnosticType!=null,"support diagnostics are available");
+            var diagnosticRoot=Child(run,"Diagnostics");
+            var diagnostic=Activator.CreateInstance(diagnosticType,new object[]{diagnosticRoot});
+            var diagnosticError=diagnosticType.GetMethod("Error",new[]{typeof(Exception)});
+            var diagnosis=diagnosticType.GetMethod("RecordMod",new[]{typeof(Item)});
+            // Exception text and paths must never be written to shareable support logs.
+            diagnosticError.Invoke(diagnostic,new object[]{new EndOfStreamException("198.51.100.1:37655 password=secret C:\\Private\\Player")});
+            var report=File.ReadAllText(Path.Combine(diagnosticRoot,"diagnostics.log"));
+            Test(report.Contains("transfer_incomplete") && report.Contains("ndiv=0.7.12")
+                && !report.Contains("198.51.100.1") && !report.Contains("secret") && !report.Contains("Private"),
+                "diagnostics records safe error codes without raw input");
+            for(int i=0;i<1400;i++) diagnosis.Invoke(diagnostic,new object[]{new Item{id=new string('a',96),size=8192}});
+            var supportFiles=Directory.GetFiles(diagnosticRoot,"*.log");
+            Test(supportFiles.Length==2 && supportFiles.All(path=>new FileInfo(path).Length<=128*1024)
+                && File.ReadAllText(Path.Combine(diagnosticRoot,"diagnostics.log")).Contains("event=package_verified"),
+                "support logs rotate at 128 KiB and retain safe package details");
             var patchHost=Profile(run,"PatchHost","\"native_patch\"");
             var patchDir=Child(patchHost.Dir,"NativePatch");
             Write(patchDir,"mod.json","{\"id\":\"native_patch\",\"version\":\"1\",\"game_version\":\"0.7.12\"}");
@@ -370,6 +445,37 @@ namespace WingSync {
             var blocked=guest.Compare(host.Host(false,false),true);
             Test(blocked.blocked && blocked.details[0].Contains("Missing local"),"local-only blocker visible in preview");
             var got=Transfer.Fetch("127.0.0.1",port,guest,p=>Test(!p.blocked && p.needed.Count==2,"approve missing mods"));
+            // Verify real bytes via the same callback used by the in-game worker, not elapsed-time estimates.
+            var fetchProgress=typeof(Transfer).GetMethod("Fetch",new[]{typeof(string),typeof(int),typeof(Session),typeof(Action<Plan>),typeof(Action<string,long,long>)});
+            Test(fetchProgress!=null,"loopback transfer has a byte progress callback");
+            var updates=new System.Collections.Generic.List<Tuple<string,long,long>>();
+            var largeHost=Profile(run,"ProgressHost","\"progress_mod\"");
+            string payload=Add(largeHost,"progress_mod","1","Progress mod");
+            // A seeded synthetic payload, plus many tiny files, exercises the real ZIP/loopback pipeline.
+            byte[] entropy=new byte[512*1024];
+            new Random(706).NextBytes(entropy);
+            Write(Path.Combine(payload,"data"),"bulk.json","{\"data\":\""+Convert.ToBase64String(entropy)+"\"}");
+            for(int i=0;i<600;i++) Write(Path.Combine(payload,"data"),"sample_"+i+".json","{}");
+            var bulk=largeHost.Host(false,true);
+            var bulkServer=new TcpListener(IPAddress.Loopback,0);
+            bulkServer.Start();
+            var stopBulk=new System.Threading.CancellationTokenSource();
+            var bulkTask=Task.Run(()=>Transfer.Serve(bulk,bulkServer,()=>!stopBulk.IsCancellationRequested));
+            try {
+                var bulkGuest=Profile(run,"ProgressGuest","");
+                bool approvedBeforeBytes=false;
+                var done=(Plan)fetchProgress.Invoke(null,new object[]{"127.0.0.1",((IPEndPoint)bulkServer.LocalEndpoint).Port,bulkGuest,
+                    new Action<Plan>(p=>approvedBeforeBytes=updates.Count==0),
+                    new Action<string,long,long>((stage,received,total)=>updates.Add(Tuple.Create(stage,received,total)))});
+                long expected=bulk.mods.Single().size;
+                var samples=updates.Where(x=>x.Item1=="download").ToArray();
+                Test(approvedBeforeBytes && samples.Length>=3 && samples[0].Item2==0 && samples.Last().Item2==expected
+                    && samples.Any(x=>x.Item2>0 && x.Item2<expected)
+                    && samples.All(x=>x.Item3==expected) && samples.Select(x=>x.Item2).SequenceEqual(samples.Select(x=>x.Item2).OrderBy(x=>x)),
+                    "download progress is monotonic actual bytes after approval");
+                Test(updates.Last().Item1=="verify" && updates.Last().Item2==expected && done.needed.Single().Payload.Length>0,
+                    "verified 602-entry mod delivered through real loopback");
+            } finally {stopBulk.Cancel();bulkTask.Wait(3000);stopBulk.Dispose();}
             stop=true;
             task.Wait(3000);
             Test(got.needed.Count==2,"real loopback transfer and verification");

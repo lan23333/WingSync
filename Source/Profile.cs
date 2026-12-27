@@ -264,10 +264,10 @@ namespace WingSync {
                 && fresh.journal.after.Same(r.after) && fresh.details.SequenceEqual(plan.details)
                 && fresh.startup.SequenceEqual(plan.startup),"Your setup changed. Preview again.");
         }
-        public void Apply(Plan plan) {
-            using(var guard=new Keep.Guard(Dir)) ApplyLocked(plan);
+        public void Apply(Plan plan,Diagnostics diagnostics=null) {
+            using(var guard=new Keep.Guard(Dir)) ApplyLocked(plan,diagnostics);
         }
-        private void ApplyLocked(Plan plan) {
+        private void ApplyLocked(Plan plan,Diagnostics diagnostics) {
             EnsureStopped();
             Recheck(plan);
             var r=plan.journal;
@@ -296,15 +296,27 @@ namespace WingSync {
                 Check.That(cfg.Current.Same(r.before),"Mod settings changed.");
                 cfg.Save(r.after);
             } catch(Exception e) {
-                try { Restore(); }
+                try { RestoreWithLog(false,diagnostics,true); }
                 catch(Exception rollback) { throw new IOException(e.Message+"\r\nRecovery incomplete. "+rollback.Message, e); }
                 throw;
             }
         }
-        public void Restore(bool confirmChanged = false) {
-            using(var guard=new Keep.Guard(Dir)) RestoreLocked(confirmChanged);
+        public void Restore(bool confirmChanged=false,Diagnostics diagnostics=null) {
+            RestoreWithLog(confirmChanged,diagnostics,false);
         }
-        private void RestoreLocked(bool confirmChanged) {
+        void RestoreWithLog(bool confirmChanged,Diagnostics diagnostics,bool lockHeld) {
+            diagnostics=diagnostics??new Diagnostics(State);
+            diagnostics.Record(DiagnosticEvent.rollback_started);
+            try {
+                if(lockHeld) RestoreCore(confirmChanged);
+                else using(var guard=new Keep.Guard(Dir)) RestoreCore(confirmChanged);
+                diagnostics.Record(DiagnosticEvent.rollback_ok);
+            } catch(Exception error) {
+                diagnostics.Error(DiagnosticEvent.rollback_failed,error);
+                throw;
+            }
+        }
+        void RestoreCore(bool confirmChanged) {
             EnsureStopped();
             Check.Plain(State); Check.Plain(Active);
             var r=Check.Decode<Record>(File.ReadAllBytes(Active));
