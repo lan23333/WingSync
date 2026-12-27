@@ -4,11 +4,11 @@
 
 An unofficial in-game mod manager for **Never Die in Vain (NDIV)**. Click **WING SYNC** in the upper-left of the title/main menu or lower-right of offline room selection (or press **F9**) to manage session mods, or review the host's load order and missing files before joining.
 
-**Choose the build that matches the game:** use the existing stable build for **NDIV 0.7.9-alpha** and **Wing Sync v0.4.2-preview** for **NDIV 0.7.12-alpha**. This preview is not a stable upgrade for 0.7.9.
+**Choose the build that matches the game:** use the existing stable **v0.2.0** build for **NDIV 0.7.9-alpha** and **Wing Sync v0.4.6-preview** for **NDIV 0.7.12-alpha**. This preview is not a stable upgrade for 0.7.9.
 
 ## Install or try it once
 
-1. On a fresh installation, run NDIV once and save game settings so its settings.cfg exists. Close NDIV. Download the **Windows x64 ZIP** matching your game version from Releases. The source archive requires a build.
+1. On a fresh installation, run NDIV once and save game settings so its settings.cfg exists. Close NDIV. Download the **Windows x64 ZIP** matching your game version from [Releases](https://github.com/lan23333/WingSync/releases). For 0.7.12-alpha, the file is **WingSync-v0.4.6-preview-win-x64.zip**. The source archive requires a build.
 2. Extract the single `ModSync` folder beside `NDIV.exe`. Keep its name. Windows x64 with .NET Framework 4.8 or later is recommended. No separate Godot installation is needed.
 3. Choose how to start.
 
@@ -18,13 +18,15 @@ An unofficial in-game mod manager for **Never Die in Vain (NDIV)**. Click **WING
 | `ModSync\Install.cmd` | Registers Wing Sync in `override.cfg` so the usual `NDIV.exe` shortcut works. Run it again if you move the game. |
 | `ModSync\Uninstall.cmd` | With the game closed, removes the Wing Sync registration. After it succeeds, you can remove the whole `ModSync` folder. |
 
+**Updating from an older preview:** close NDIV and finish Restore setup first if a temporary recovery journal is present. Replace the distributed files in the existing ModSync folder but keep ModSync/Data, your mods, and your saves. Do not remove a pending journal.
+
 NDIV reports **CODE MOD** while Wing Sync is active. Its executable and base resource pack stay intact. The menu defaults to English. Use **简体中文** in the top right to switch languages without changing the game's language.
 
 ## Use the menu (visible WING SYNC button; optional F9 shortcut)
 
 Wing Sync no longer claims **F8**, avoiding the main-menu hotkey conflict with ResearchTree. Choose the shortcut using **Menu key** in the Wing Sync window: F9, F10, Ctrl+F9, Ctrl+F10, Ctrl+Shift+F9 or Ctrl+Shift+F10. Your choice is saved locally in the Game/ModSync/Data/menu-shortcut.txt preference and takes effect immediately, including in the Keep window. Delete that preference with NDIV closed to reset to F9. The bindings require exact modifiers and ignore repeated key presses; Escape still closes the window.
 
-The 0.4.2 preview keeps Wing Sync in the blue-gray and amber NDIV interface. Keep downloads now stays inside the game, with a scrollable verified cache list, native folder chooser and explicit review. No standalone Keep window is needed.
+The 0.4.6 preview keeps Wing Sync in the blue-gray and amber NDIV interface. Keep downloads now stays inside the game, with a scrollable verified cache list, native folder chooser and explicit review. No standalone Keep window is needed.
 
 At the offline main menu, click **WING SYNC** (or press the **F9** default shortcut) and choose **Load** or **Unload**. Use **Up** and **Down** to change priority. Hover over a conflict warning to see which file wins. **Reset session** restores the startup selection. Use the built-in MODS page for mods already active at startup.
 
@@ -32,7 +34,7 @@ Live loading supports JSON-only callsigns, guns, shields and custom mission data
 
 ## Sync with friends
 
-For 0.7.12, install **v0.4.2-preview on both PCs** for the same resource rules. The direct wire protocol did not change from the 0.7.12 v0.3.0 candidate; mixed helper builds are not supported because older clients will reject newly eligible resource packs. The 0.7.9 builds target a separate game version and must not be mixed in.
+For 0.7.12, install **v0.4.6-preview on both PCs** for the same resource rules. The direct wire protocol did not change from the 0.7.12 v0.3.0 candidate; mixed helper builds are not supported because older clients will reject newly eligible resource packs. The 0.7.9 builds target a separate game version and must not be mixed in.
 
 **Host** — Open **WING SYNC → Host sharing**, enable sharing and select the mod IDs you have permission to distribute. Save and host normally. Active data mods are listed, along with approved TSF Builder mods. Players must supply matching copies of local-only entries, including the game's bundled examples.
 

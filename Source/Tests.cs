@@ -469,7 +469,7 @@ namespace WingSync {
             // Exception text and paths must never be written to shareable support logs.
             diagnosticError.Invoke(diagnostic,new object[]{new EndOfStreamException("198.51.100.1:37655 password=secret C:\\Private\\Player")});
             var report=File.ReadAllText(Path.Combine(diagnosticRoot,"diagnostics.log"));
-            Test(report.Contains("transfer_incomplete") && report.Contains("ndiv=0.7.12")
+            Test(report.Contains("transfer_incomplete") && report.Contains("ndiv=0.7.12") && report.Contains("wing="+Check.WingVersion+" ")
                 && !report.Contains("198.51.100.1") && !report.Contains("secret") && !report.Contains("Private"),
                 "diagnostics records safe error codes without raw input");
             for(int i=0;i<1400;i++) diagnosis.Invoke(diagnostic,new object[]{new Item{id=new string('a',96),size=8192}});
