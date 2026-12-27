@@ -6,7 +6,7 @@
 
 | 游戏版本 | Wing Sync 下载 |
 | --- | --- |
-| 0.7.12-alpha | [v0.4.2-preview（Windows x64 预览版）](https://github.com/lan23333/WingSync/releases/tag/v0.4.2-preview) |
+| 0.7.12-alpha | [v0.4.6-preview（Windows x64 预览版）](https://github.com/lan23333/WingSync/releases/tag/v0.4.6-preview) |
 | 0.7.9-alpha | [v0.2.0（Windows x64）](https://github.com/lan23333/WingSync/releases/tag/v0.2.0) |
 
 联机双方必须使用同一兼容版本。0.7.11 和 0.7.13 尚未验证。0.7.12 请参阅预览版发行说明；下方主分支指南适用于 v0.2.0 / 0.7.9。
@@ -14,11 +14,29 @@
 
 适用于 **Never Die in Vain 0.7.9-alpha** 的非官方游戏内 MOD 管理器。默认界面为英文，在主菜单按 **F8**，点右上角的 **简体中文** 即可切换。游戏本身的语言设置保持不变。
 
-## 预览版实机截图
+## NDIV 0.7.12-alpha 预览版：v0.4.6
 
-以下为独立 NDIV 0.7.12-alpha 实机截图，使用合成测试 MOD。F8、预览、下载截图来自 v0.4.1，原生永久保留流程来自 v0.4.2；未在真实双机联机环境中拍摄。
+当前预览版新增 WING SYNC 可见按钮和可配置快捷键（默认 F9，不占用科技树 MOD 的 F8）。换房前恢复上一房间的临时 MOD；需要重启时可选择“恢复并重启”，再重新选择新房间并确认列表。永久 MOD 受到保护，保留下载必须明确确认。详见[当前预览版使用说明](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/README.zh-CN.md)和[换房、冲突及恢复场景说明](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/lobby-switch.zh-CN.md)。
 
-**F8 会话管理：** 新的两行操作栏。
+更新前关闭 NDIV，先完成未结束的恢复事务，并保留 ModSync/Data、已安装 MOD 和游戏存档。0.7.12-alpha 的联机双方都使用 v0.4.6-preview；0.7.9 稳定版不受影响。
+
+## 当前预览版实机截图
+
+0.7.12-alpha 最终菜单入口的独立实机验证截图（1280×800）。房间列表特意留空，未进行真实双机联机。主菜单的渲染器提示来自独立游戏测试环境，不是 Wing Sync 错误。
+
+**主菜单：** 左上角 WING SYNC。
+
+[![Wing Sync 主菜单入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+
+**离线房间选择：** 右下角 WING SYNC。
+
+[![Wing Sync 离线房间选择入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
+
+### 历史预览版截图（v0.4.1–v0.4.2）
+
+保留下方旧版会话管理、预览、下载与原生保留流程的真实截图。图中 F8 快捷键在 v0.4.6 已改为可配置快捷键（默认 F9）。
+
+**历史 F8 会话管理（v0.4.1）：** 新的两行操作栏。
 
 ![Wing Sync F8 会话管理](docs/screenshots/v0.4.1/01-f8.png)
 
@@ -46,7 +64,9 @@
 
 ![Wing Sync 中文错误提示](docs/screenshots/v0.4.1/05-error-zh.png)
 
-## 安装与卸载
+## 稳定版 v0.2.0 指南（NDIV 0.7.9-alpha）
+
+### 安装与卸载
 
 关闭游戏，从 Releases 下载 Windows x64 安装包，将其中唯一的 `ModSync` 文件夹解压到 `NDIV.exe` 旁边。不要改名，也不要放进 `mods`。建议使用 Windows x64 和 .NET Framework 4.8 或更新版本，无需另装 Godot。
 

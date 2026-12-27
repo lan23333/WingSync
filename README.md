@@ -6,7 +6,7 @@
 
 | Game version | Wing Sync download |
 | --- | --- |
-| 0.7.12-alpha | [v0.4.2-preview (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.4.2-preview) |
+| 0.7.12-alpha | [v0.4.6-preview (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.4.6-preview) |
 | 0.7.9-alpha | [v0.2.0 (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.2.0) |
 
 Both players must use the same compatible version. 0.7.11 and 0.7.13 are untested. For 0.7.12, use the preview release instructions; the main branch guide below is for v0.2.0 / 0.7.9.
@@ -14,11 +14,29 @@ Both players must use the same compatible version. 0.7.11 and 0.7.13 are unteste
 
 An unofficial in-game mod manager for **Never Die in Vain 0.7.9-alpha**. Press **F8** at the main menu to try data mods for the current session. When you join a supported host, Wing Sync checks the host's load order and files before passing the connection back to NDIV.
 
-## Preview screenshots
+## NDIV 0.7.12-alpha preview: v0.4.6
 
-Actual screenshots from isolated NDIV 0.7.12-alpha tests with synthetic mod data. F8, host review and transfer screenshots are from v0.4.1; the all-native Keep flow below is from v0.4.2. This is not a live two-PC session.
+The current preview has a visible WING SYNC button and configurable shortcut (F9 by default, leaving F8 to ResearchTree). Switching rooms restores the previous temporary setup before preparing the next host. Restart-based setups offer Restore & restart; reselect the next room and review it again. Installed MODs remain protected and Keep downloads requires explicit approval. See the [current preview instructions](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/README.md) and the [room switching, conflicts and recovery scenario guide](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/lobby-switch.md).
 
-**F8 session manager:** redesigned two-row controls.
+Close NDIV and finish any pending recovery before updating; retain ModSync/Data, your installed MODs and saves. On 0.7.12-alpha use v0.4.6-preview on both peers. The stable 0.7.9 release is unchanged.
+
+## Current preview screenshots
+
+Actual native 0.7.12-alpha final menu-launcher validation captures, at 1280×800. Not a live two-PC session; the server list is deliberately empty. The renderer notice in the main menu belongs to the isolated game test, not Wing Sync.
+
+**Main menu:** WING SYNC at upper left.
+
+[![Wing Sync main menu launcher](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+
+**Offline room selection:** WING SYNC at lower right.
+
+[![Wing Sync native room selector launcher](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
+
+### Historical preview screenshots (v0.4.1–v0.4.2)
+
+These native captures show the older session manager, host review, transfer and Keep workflow. The old F8 session-manager shortcut shown below was replaced by the configurable shortcut in v0.4.6 (default F9).
+
+**Historical F8 session manager (v0.4.1):** redesigned two-row controls.
 
 ![Wing Sync F8 session manager](docs/screenshots/v0.4.1/01-f8.png)
 
@@ -46,7 +64,9 @@ Actual screenshots from isolated NDIV 0.7.12-alpha tests with synthetic mod data
 
 ![Wing Sync localized transfer failure](docs/screenshots/v0.4.1/05-error-zh.png)
 
-## Install or try it once
+## Stable v0.2.0 guide (NDIV 0.7.9-alpha)
+
+### Install or try it once
 
 1. Close NDIV. Download the **Windows x64 ZIP** from Releases. The source archive requires a build.
 2. Extract the single `ModSync` folder beside `NDIV.exe`. Keep its name. Windows x64 with .NET Framework 4.8 or later is recommended. No separate Godot installation is needed.
