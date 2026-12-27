@@ -2,6 +2,10 @@ extends Node
 # NDIV 0.7.12. The normal menu remains the only code that starts a game connection.
 const REQUEST = "NDIV_WING_REQUEST"
 const RESUME = "NDIV_WING_RESUME"
+# Plain F8 belongs to other main-menu mods (e.g. ResearchTree).
+# Only these unassigned, explicitly matched keys can be selected.
+const MENU_SHORTCUTS = ["F9","F10","Ctrl+F9","Ctrl+F10","Ctrl+Shift+F9","Ctrl+Shift+F10"]
+var menu_shortcut := "F9"
 var base := OS.get_executable_path().get_base_dir().path_join("ModSync")
 var worker := base.path_join("NDIV-ModSync.exe")
 var browser
@@ -37,6 +41,7 @@ var share_dialog: Window
 var share_enabled: CheckBox
 var share_rows: VBoxContainer
 var chinese := false
+var shortcut_selector: OptionButton
 var review: Window
 var review_allowed := false
 var sync_only := false
@@ -192,6 +197,7 @@ func _install():
         print("WingSync: unsupported game version, menu untouched")
         set_process(false)
         return
+    _load_menu_shortcut()
     var preference := base.path_join("Data/language.txt")
     if FileAccess.file_exists(preference):
         chinese=FileAccess.get_file_as_string(preference).strip_edges()=="zh_CN"
@@ -728,8 +734,52 @@ func _offline() -> bool:
 func _idle() -> bool:
     return _offline() and token.is_empty() and (not is_instance_valid(keep_ui) or not keep_ui.active()) and not following and not resumed and not mods.safe_mode and is_instance_valid(browser) and get_tree().current_scene==get_node_or_null("/root/Menu")
 
+func _load_menu_shortcut():
+    menu_shortcut=MENU_SHORTCUTS[0]
+    var f=FileAccess.open(base.path_join("Data/menu-shortcut.txt"),FileAccess.READ)
+    if not f: return
+    if f.get_length()<=32:
+        var choice=f.get_as_text().strip_edges()
+        if choice in MENU_SHORTCUTS: menu_shortcut=choice
+    f.close()
+
+func _set_menu_shortcut(index: int):
+    if not _idle() or index<0 or index>=MENU_SHORTCUTS.size(): return
+    var choice: String=MENU_SHORTCUTS[index]
+    if choice==menu_shortcut: return
+    var path=base.path_join("Data/menu-shortcut.txt")
+    var dir=path.get_base_dir()
+    if not DirAccess.dir_exists_absolute(dir):
+        DirAccess.make_dir_recursive_absolute(dir)
+    # Persist only a known short preference. A failed write leaves the current binding active.
+    var pending_path=path+".writing"
+    var out=FileAccess.open(pending_path,FileAccess.WRITE)
+    var saved:=false
+    if out:
+        out.store_string(choice)
+        out.flush()
+        var complete: bool=out.get_error()==OK
+        out.close()
+        if complete and DirAccess.rename_absolute(pending_path,path)==OK: saved=true
+        else: DirAccess.remove_absolute(pending_path)
+    if not saved:
+        if is_instance_valid(shortcut_selector): shortcut_selector.select(MENU_SHORTCUTS.find(menu_shortcut))
+        message.text=_t("Could not save the menu shortcut. The previous shortcut is still active.","无法保存菜单快捷键，仍使用原快捷键。")
+        return
+    menu_shortcut=choice
+    message.text=_t("Menu shortcut saved: ","已保存菜单快捷键：")+menu_shortcut
+
+func _menu_key(event) -> bool:
+    if not event is InputEventKey or not event.pressed or event.echo: return false
+    var key=KEY_F10 if menu_shortcut.ends_with("F10") else KEY_F9
+    return event.keycode==key and event.ctrl_pressed==menu_shortcut.begins_with("Ctrl+") \
+        and event.shift_pressed==menu_shortcut.contains("Shift+") and not event.alt_pressed and not event.meta_pressed
+
+func _menu_close_key(event) -> bool:
+    return _menu_key(event) or (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE)
+
 func _input(event):
-    if not event is InputEventKey or not event.pressed or event.echo or event.keycode!=KEY_F8: return
+    if not _menu_key(event): return
     if live==null or not _idle(): return
     get_viewport().set_input_as_handled()
     if is_instance_valid(sheet) and sheet.visible: sheet.hide()
@@ -751,13 +801,23 @@ func _open_sheet():
         add_child(sheet)
         sheet.close_requested.connect(sheet.hide)
         sheet.window_input.connect(func(e):
-            if e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE,KEY_F8]: sheet.hide())
+            if _menu_close_key(e): sheet.hide())
         var box=_frame(sheet)
         var heading=HBoxContainer.new()
         box.add_child(heading)
         var title=_label(_t("Session mods","本次游戏 / 动态 MOD"),24,"F5C567")
         title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
         heading.add_child(title)
+        var shortcut_caption=_label(_t("Menu key","菜单键"),15,"B9CBD8")
+        heading.add_child(shortcut_caption)
+        shortcut_selector=OptionButton.new()
+        shortcut_selector.name="MenuShortcutSelect"
+        shortcut_selector.custom_minimum_size=Vector2(145,38)
+        shortcut_selector.tooltip_text=_t("Choose the Wing Sync menu shortcut. F8 stays available to other mods.","选择 Wing Sync 菜单快捷键。F8 保留给其他 MOD。")
+        for choice in MENU_SHORTCUTS: shortcut_selector.add_item(choice)
+        shortcut_selector.select(MENU_SHORTCUTS.find(menu_shortcut))
+        shortcut_selector.item_selected.connect(_set_menu_shortcut)
+        heading.add_child(shortcut_selector)
         var language=_button("English" if chinese else "简体中文",_switch_language)
         language.custom_minimum_size.x=100
         heading.add_child(language)

@@ -6,5 +6,5 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
-echo Wing Sync installed. Start NDIV normally and press F8 at the main menu.
+echo Wing Sync installed. Start NDIV normally and press F9 (default) at the main menu.
 pause

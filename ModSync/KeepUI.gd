@@ -135,7 +135,7 @@ func _build():
     built_chinese=wing.chinese
     window.close_requested.connect(_close)
     window.window_input.connect(func(e):
-        if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_F8]: _close())
+        if wing._menu_close_key(e): _close())
     var box=wing._frame(window)
     box.add_child(wing._label(_t("Keep downloaded mods","保留下载的 MOD"),22,"F5C567"))
     box.add_child(wing._label(_t("Select verified downloads. Nothing is enabled or added to the load order automatically.","选择已验证的下载。不会自动启用 MOD 或修改加载顺序。"),15,"B9CBD8"))
