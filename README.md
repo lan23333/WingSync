@@ -1,6 +1,16 @@
 # Wing Sync
 
-[Download for Windows x64](https://github.com/lan23333/WingSync/releases/latest) · [简体中文](README.zh-CN.md)
+[中文说明](README.zh-CN.md)
+
+## Choose your NDIV version
+
+| Game version | Wing Sync download |
+| --- | --- |
+| 0.7.12-alpha | [v0.4.0-preview (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.4.0-preview) |
+| 0.7.9-alpha | [v0.2.0 (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.2.0) |
+
+Both players must use the same compatible version. 0.7.11 and 0.7.13 are untested. For 0.7.12, use the preview release instructions; the main branch guide below is for v0.2.0 / 0.7.9.
+
 
 An unofficial in-game mod manager for **Never Die in Vain 0.7.9-alpha**. Press **F8** at the main menu to try data mods for the current session. When you join a supported host, Wing Sync checks the host's load order and files before passing the connection back to NDIV.
 

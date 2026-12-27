@@ -1,6 +1,16 @@
 # Wing Sync
 
-[下载 Windows x64 版](https://github.com/lan23333/WingSync/releases/latest) · [English](README.md)
+[English](README.md)
+
+## 按 NDIV 游戏版本下载
+
+| 游戏版本 | Wing Sync 下载 |
+| --- | --- |
+| 0.7.12-alpha | [v0.4.0-preview（Windows x64 预览版）](https://github.com/lan23333/WingSync/releases/tag/v0.4.0-preview) |
+| 0.7.9-alpha | [v0.2.0（Windows x64）](https://github.com/lan23333/WingSync/releases/tag/v0.2.0) |
+
+联机双方必须使用同一兼容版本。0.7.11 和 0.7.13 尚未验证。0.7.12 请参阅预览版发行说明；下方主分支指南适用于 v0.2.0 / 0.7.9。
+
 
 适用于 **Never Die in Vain 0.7.9-alpha** 的非官方游戏内 MOD 管理器。默认界面为英文，在主菜单按 **F8**，点右上角的 **简体中文** 即可切换。游戏本身的语言设置保持不变。
 
