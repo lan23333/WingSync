@@ -236,16 +236,43 @@ namespace WingSync {
             }
             cat.mods=cat.mods.Where(m=>m.data || m.size>0).ToArray();
         }
+        // Capability is the validated journal's random key, not a room address or password.
+        // Only the controller that owns this restart can consume its one-time local decision.
+        internal static bool ConsumeSwitchRequest(Session session,string key) {
+            if(key==null || !Regex.IsMatch(key,@"\A[a-f0-9]{32}\z") || !session.Pending) return false;
+            string marker=Path.Combine(session.State,"wing-"+key+".restore");
+            try {
+                Check.Plain(session.Active);
+                Record active=Check.Decode<Record>(File.ReadAllBytes(session.Active));
+                active.Validate();
+                if(active.key!=key || !File.Exists(marker)) return false;
+                Check.Plain(marker);
+                if(new FileInfo(marker).Length!=1 || File.ReadAllBytes(marker)[0]!=49) return false;
+                File.Delete(marker);
+                return true;
+            } catch(IOException) {return false;}
+              catch(UnauthorizedAccessException) {return false;}
+              catch(InvalidDataException) {return false;}
+              catch(System.Runtime.Serialization.SerializationException) {return false;}
+        }
+        static ProcessStartInfo GameStart(Session session,bool headless) {
+            var start=new ProcessStartInfo(Path.Combine(session.Root,"NDIV.exe")) {
+                UseShellExecute=false, WorkingDirectory=session.Root
+            };
+            foreach(var name in new[]{"NDIV_WING_REQUEST","NDIV_WING_RESUME","NDIV_WING_EXPECT","NDIV_WING_RESTORE","NDIV_WING_CLEAN_RESTORED"})
+                start.EnvironmentVariables.Remove(name);
+            if(headless) start.Arguments="--headless --render-thread safe --quit-after 650";
+            return start;
+        }
         static void Play(Session session,Plan plan,string resume,bool headless,Diagnostics diagnostics) {
             session.Apply(plan,diagnostics);
+            bool restoreAndRestart=false;
             try {
-                var start=new ProcessStartInfo(Path.Combine(session.Root,"NDIV.exe")) {
-                    UseShellExecute=false, WorkingDirectory=session.Root
-                };
+                var start=GameStart(session,headless);
                 // The join destination is the player's original selection, never package metadata.
                 start.EnvironmentVariables["NDIV_WING_RESUME"]=resume;
                 start.EnvironmentVariables["NDIV_WING_EXPECT"]=String.Join(",",plan.catalog.mods.Select(m=>m.id));
-                if(headless) start.Arguments="--headless --render-thread safe --quit-after 650";
+                start.EnvironmentVariables["NDIV_WING_RESTORE"]=plan.journal.key;
                 using (var child=Process.Start(start)) {
                     start.EnvironmentVariables.Remove("NDIV_WING_RESUME");
                     diagnostics.Record(DiagnosticEvent.restart_started);
@@ -254,7 +281,20 @@ namespace WingSync {
                 }
                 Thread.Sleep(2500);
                 while(Process.GetProcessesByName("NDIV").Length>0) Thread.Sleep(1250);
+                restoreAndRestart=ConsumeSwitchRequest(session,plan.journal.key);
+                if(restoreAndRestart) diagnostics.Record(DiagnosticEvent.switch_restore_requested);
             } finally {session.Restore(false,diagnostics);}
+            // A failed or conflicting rollback throws above: do not start NDIV with the old
+            // temporary profile. No next-room destination survives the restart.
+            if(restoreAndRestart && !session.Pending) {
+                Session.EnsureStopped();
+                var clean=GameStart(session,headless);
+                clean.EnvironmentVariables["NDIV_WING_CLEAN_RESTORED"]="1";
+                using(var child=Process.Start(clean)) {
+                    diagnostics.Record(DiagnosticEvent.switch_clean_restart);
+                    child.WaitForExit();
+                }
+            }
         }
         static bool WaitForExit(Process game,string token,Diagnostics diagnostics) {
             string ack=ReplyFile(token)+".go";

@@ -56,7 +56,7 @@ For optional static hosting, `NDIV-ModSync.exe` can export a `.ndivmods` package
 
 ## Storage and recovery
 
-Live session layers revert after returning to the offline menu. Before joining, use **WING SYNC → Reset session** to undo a prepared live setup. A restart-based session keeps the new selection until you quit **NDIV completely**. Avoid changing the startup mod list while it is active. If you use a custom machine, switch back to a locally available machine before exiting. Wing Sync restores mod files and load order. It does not roll back saved loadouts or progress.
+Live session layers revert after returning to the offline menu, and before selecting another room. Before joining, use **WING SYNC → Reset session** to undo a prepared live setup. For startup-based sync, selecting a different room offers **Restore & restart**: the previous files and load order are restored after NDIV exits, then the clean menu opens. Select the next room and review its mods again. If the previous worker is no longer available, exit NDIV, use **Restore setup** in the helper and relaunch manually. Cancel leaves the previous setup intact. Do not edit the startup mod list during a temporary session. Switch back to a locally available machine if needed; Wing Sync does not roll back saved loadouts or progress. [Lobby switching details](docs/lobby-switch.md).
 
 Wing Sync keeps its own preferences, permissions, downloads and recovery journals in `ModSync\Data`. Do not share that folder. A restart-based session can temporarily switch ZIPs in the game's `mods` directory and its mod selection in `settings.cfg`. After NDIV exits, allow a few seconds for restoration.
 

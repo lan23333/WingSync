@@ -202,7 +202,7 @@ namespace WingSync {
             var plan=new Plan{catalog=cat,startup=before.Active.Where(id=>local.ContainsKey(id) && (local[id].data || local[id].tsf)).ToArray()};
             var jobs=new List<Install>();
             var wanted=cat.mods.Select(m=>m.id).ToList();
-            var keep=before.Active.Where(id=>!cat.all && local.ContainsKey(id) && !local[id].data && !wanted.Contains(id)).ToArray();
+            var keep=before.Active.Where(id=>!cat.all && local.ContainsKey(id) && !local[id].data && !local[id].tsf && !wanted.Contains(id)).ToArray();
             long budget=Check.MaxExpanded;
             foreach(var item in cat.mods) {
                 Item existing;

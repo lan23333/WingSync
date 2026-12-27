@@ -48,6 +48,12 @@ var review_allowed := false
 var sync_only := false
 var prepared := []
 var saved_layers := []
+var joined_seen := false
+var restore_failed := false
+var resume_pending := false
+var resume_controller := ""
+var clean_restored := false
+var recovery_dialog: Window
 var keep_ui
 
 func _t(english: String, zh: String) -> String:
@@ -117,6 +123,7 @@ func _relayout():
     if is_instance_valid(sheet) and sheet.visible: _fit(sheet,Vector2i(860,600))
     if is_instance_valid(review) and review.visible: _fit(review,Vector2i(760,540))
     if is_instance_valid(share_dialog) and share_dialog.visible: _fit(share_dialog,Vector2i(760,540))
+    if is_instance_valid(recovery_dialog) and recovery_dialog.visible: _fit(recovery_dialog,Vector2i(680,430))
     if is_instance_valid(keep_ui): keep_ui.relayout()
 
 func _label(text: String, size:=16, color:="E2EAF0") -> Label:
@@ -183,6 +190,10 @@ func _switch_language():
 func _ready():
     process_mode = Node.PROCESS_MODE_ALWAYS
     resume_info = OS.get_environment(RESUME)
+    resume_controller = OS.get_environment("NDIV_WING_RESTORE")
+    clean_restored = OS.get_environment("NDIV_WING_CLEAN_RESTORED")=="1"
+    OS.unset_environment("NDIV_WING_RESTORE")
+    OS.unset_environment("NDIV_WING_CLEAN_RESTORED")
     expected = OS.get_environment("NDIV_WING_EXPECT")
     OS.unset_environment("NDIV_WING_EXPECT")
     OS.unset_environment(RESUME)
@@ -235,6 +246,8 @@ func _install():
         keep_ui=keep_script.new()
         add_child(keep_ui)
         keep_ui.setup(self)
+    if clean_restored:
+        _notice(_t("Previous setup restored. Select your next room to review its mods.","已恢复之前的 MOD。请选择新房间并确认其 MOD。"),14)
 
 # A single compact, mouse-only launcher on the same native menu canvas. It
 # never adds a screen-sized input target or changes another mod's key bindings.
@@ -415,15 +428,18 @@ func _bind_menu():
         resume_info = ""
         if data is Dictionary and data.get("v")==1 and data.get("host") is String and data.get("port")!=null:
             resumed = true
+            resume_pending = true
             _resume(data)
 
 func _resume(data: Dictionary):
     await get_tree().create_timer(1.0).timeout
+    resume_pending=false
     if not is_instance_valid(browser) or not original.is_valid(): return
     if mods.safe_mode or str(mods.get("off_reason"))!="" or not _check_startup():
         _notice(_t("Mods failed to load. Rejoin canceled.","游戏未正常加载 MOD，已停止重连。"),12)
         return
     if data.get("prepare",false):
+        prepared=[data.host,int(data.port)]
         data.clear()
         _ready_to_choose()
         return
@@ -433,6 +449,7 @@ func _resume(data: Dictionary):
     data.clear()
 
 func _check_startup() -> bool:
+    if _active_ids(mods.active)!="ids:"+expected: return false
     var required:=expected.split(",",false)
     var loaded:=PackedStringArray()
     var machines:=PackedStringArray()
@@ -512,10 +529,10 @@ func _add_sync(row: HBoxContainer,direct: bool):
     if button==null: return
     button.text=_t("Sync Mod","同步 MOD")
     button.tooltip_text=_t("Review the host's mods and prepare your loadout before joining.","先查看房主 MOD，准备好机甲后再加入。")
-    button.disabled=not token.is_empty() or resumed or following or mods.safe_mode or (is_instance_valid(keep_ui) and keep_ui.active())
+    button.disabled=not token.is_empty() or resume_pending or not _offline() or is_instance_valid(recovery_dialog) or (is_instance_valid(keep_ui) and keep_ui.active())
 
 func _prepare(row: HBoxContainer,entry: Dictionary):
-    if not _idle(): return
+    if not _offline() or not token.is_empty() or resume_pending or is_instance_valid(recovery_dialog): return
     var host: String=str(entry.get("host","")).strip_edges()
     var port: int=int(entry.get("port",0))
     if entry.is_empty():
@@ -541,18 +558,38 @@ func _before_join(host: String,port: int,password: String,label: String,local_po
     if is_instance_valid(keep_ui) and keep_ui.active():
         _notice(_t("Finish Keep downloads first.","请先完成保留下载操作。"))
         return
-    if not token.is_empty() or not original.is_valid(): return
+    if not token.is_empty() or not original.is_valid() or is_instance_valid(recovery_dialog): return
+    if not _offline() or resume_pending:
+        _notice(_t("Wait for the current connection or leave the room first.","请等待当前连接结束或先退出房间。"),8)
+        return
     var args := [host,port,password,label,local_port,via]
     if is_instance_valid(sheet): sheet.hide()
-    if not prepare and via==null and prepared==[host,port]:
+    # A restart session was applied on disk. Do not bypass review for another host.
+    if resumed or FileAccess.file_exists(base.path_join("Data/active.json")):
+        if resumed and not prepare and via==null and prepared==[host,port] and not mods.safe_mode and str(mods.get("off_reason"))=="" and _check_startup():
+            prepared=[]
+            original.callv(args) # The player already approved this exact direct destination; native checks still run.
+        else: _offer_recovery()
+        return
+    # Never race an unresolved native connection attempt, even if the peer is not set yet.
+    if following and not joined_seen and Time.get_ticks_msec()-joined_at<=8000:
+        _notice(_t("Wait for the previous room's connection to finish.","请等待上一房间的连接结束。"),8)
+        return
+    if not prepare and not restore_failed and not following and via==null and prepared==[host,port]:
         following=true
+        joined_seen=false
         joined_at=Time.get_ticks_msec()
         prepared=[]
         original.callv(args)
         return
+    # Restore the player's pre-sync live stack before any new direct/relay/fallback request.
+    if following or restore_failed or not prepared.is_empty():
+        if not _restore_layers():
+            _notice(_t("Could not restore your previous mods. Exit and restart NDIV before joining.","无法恢复之前的 MOD。请退出并重启游戏后再加入。"),15,true)
+            return
     # Never turn a request for the list into a gameplay connection.
-    if via!=null or resumed or mods.safe_mode or FileAccess.file_exists(base.path_join("Data/active.json")):
-        if prepare: _notice(_t("Sync unavailable for this session.","当前会话暂时无法同步。"))
+    if via!=null or mods.safe_mode:
+        if prepare: _notice(_t("Sync unavailable for this session.","当前会话暂无法同步。"))
         else: original.callv(args)
         return
     if host.is_empty() or host.length()>255 or host.contains("/") or host.contains("\\") or host.contains('"'):
@@ -628,6 +665,7 @@ func _preview(data: Dictionary):
         hint.text=_t("Continue only if you trust this host. ","请仅继续您信任的房主文件。")
         hint.text+=_t("NDIV will restart automatically. ","游戏将自动重启。") if data.restart else _t("NDIV restarts automatically if needed. ","需要时游戏会自动重启。")
         hint.text+=_t("Stay in the menu to choose a machine.","同步后留在菜单选择机体。") if sync_only else _t("Then join this room.","随后加入房间。")
+        hint.text+="\n"+_t("Installed mods and their prior order will be restored when the temporary setup ends.","临时配置结束后将恢复已安装的 MOD 与原加载顺序。")
     box.add_child(hint)
     _footer(box,(_t("Sync Mod","同步 MOD") if sync_only else _t("Sync & Join","同步并加入")),_decide.bind(true),_decide.bind(false),data.blocked)
     _fit(review,Vector2i(760,540),true)
@@ -669,6 +707,7 @@ func _continue_native(result: String):
             return
         prepared=[]
         following=true
+        joined_seen=false
         joined_at=Time.get_ticks_msec()
         _notice(_t("Mods ready. Joining…","MOD 已就绪，正在加入 …"),4)
     else:
@@ -677,11 +716,55 @@ func _continue_native(result: String):
     if is_instance_valid(browser) and original.is_valid(): original.callv(args)
 
 func _restore_layers() -> bool:
-    if live!=null and not live.apply(saved_layers): return false
+    if live!=null and not live.apply(saved_layers):
+        # Keep the snapshot and destination state and refuse further joins.
+        following=false
+        restore_failed=true
+        return false
     saved_layers=[]
     prepared=[]
     following=false
+    joined_seen=false
+    restore_failed=false
     return true
+
+func _can_auto_restore() -> bool:
+    return resumed and resume_controller.length()==32 and resume_controller.is_valid_hex_number(false) and FileAccess.file_exists(base.path_join("Data/active.json"))
+
+func _offer_recovery():
+    if is_instance_valid(recovery_dialog): return
+    var automatic:=_can_auto_restore()
+    recovery_dialog=Window.new()
+    recovery_dialog.title=_t("Wing Sync   /   Restore previous setup","Wing Sync   /   恢复之前的 MOD")
+    recovery_dialog.transient=true
+    recovery_dialog.exclusive=true
+    add_child(recovery_dialog)
+    recovery_dialog.close_requested.connect(_dismiss_recovery)
+    recovery_dialog.window_input.connect(func(e):
+        if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE: _dismiss_recovery())
+    var box=_frame(recovery_dialog)
+    var text=_scroll(box)
+    text.add_child(_label(_t("Restore before changing rooms","换房前恢复之前的 MOD"),22,"F5C567"))
+    text.add_child(_label(_t("The previous room's temporary startup mods are still active. Restore your original files and load order before syncing another room. Nothing from the next room has been downloaded.","上一房间的临时启动 MOD 仍在使用。请先恢复原文件与加载顺序，再同步新房间。尚未下载新房间的文件。"),16))
+    text.add_child(_label(_t("NDIV will exit, restore your setup, and reopen the main menu. Select the new room again and review its mods. If the game does not reopen, use Restore setup in NDIV-ModSync.exe.","游戏将退出、恢复原配置并回到主菜单。请重新选择新房间并确认其 MOD。如未重新启动，请打开 NDIV-ModSync.exe 恢复配置。") if automatic else _t("Exit NDIV and open NDIV-ModSync.exe > Restore setup, then start NDIV and select the new room again.","请退出游戏，打开 NDIV-ModSync.exe > Restore setup 恢复原配置，再启动游戏选择新房间。"),15,"B9CBD8"))
+    _footer(box,_t("Restore & restart","恢复并重启") if automatic else _t("Exit NDIV","退出游戏"),_confirm_recovery,_dismiss_recovery)
+    _fit(recovery_dialog,Vector2i(680,430),true)
+
+func _dismiss_recovery():
+    if is_instance_valid(recovery_dialog):
+        recovery_dialog.hide()
+        recovery_dialog.queue_free()
+        recovery_dialog=null
+
+func _confirm_recovery():
+    if not is_instance_valid(recovery_dialog) or not _offline() or not token.is_empty(): return
+    if _can_auto_restore() and not _flag(resume_controller,"restore"):
+        _dismiss_recovery()
+        _notice(_t("Could not request restoration. Exit NDIV and use Restore setup.","无法请求恢复。请退出游戏并使用 Restore setup。"),15,true)
+        return
+    _dismiss_recovery()
+    set_process(false)
+    get_tree().quit()
 
 func _active_ids(entries: Array) -> String:
     var ids := PackedStringArray()
@@ -737,9 +820,11 @@ func _process(_dt):
                 _flag(token,"done","applied")
                 _continue_native("LOADED")
                 return
+            restore_failed=true
             result = "RESTART"
         if result=="MATCH" and live!=null and not live.layers.is_empty():
             if not live.reset():
+                restore_failed=true
                 _continue_native("ERROR "+live.fault)
                 return
         if result=="RESTART":
@@ -759,12 +844,12 @@ func _process(_dt):
         elif now>=deadline: _continue_native(_t("ERROR Sync timed out. Keeping your setup.","ERROR 同步超时，使用原配置。"))
     if not is_instance_valid(net): return
     var hosting := not _offline() and bool(net.is_host())
-    if following and token.is_empty() and _offline() and now-joined_at>8000 and is_instance_valid(browser):
+    if following and not _offline(): joined_seen=true
+    if following and token.is_empty() and _offline() and (joined_seen or now-joined_at>8000) and is_instance_valid(browser) and get_tree().current_scene==get_node_or_null("/root/Menu"):
         if _restore_layers():
             _notice(_t("Session mods unloaded.","已卸载本次联机的临时 MOD。"),3)
         else:
-            following=false
-            _notice(live.fault)
+            _notice(live.fault,12,true)
     if hosting!=was_host:
         was_host = hosting
         if hosting: _start_server()
@@ -787,7 +872,7 @@ func _offline() -> bool:
     return peer==null or peer is OfflineMultiplayerPeer or peer.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED
 
 func _idle() -> bool:
-    return _offline() and token.is_empty() and (not is_instance_valid(keep_ui) or not keep_ui.active()) and not following and not resumed and not mods.safe_mode and is_instance_valid(browser) and get_tree().current_scene==get_node_or_null("/root/Menu")
+    return _offline() and token.is_empty() and (not is_instance_valid(keep_ui) or not keep_ui.active()) and not following and not resumed and not FileAccess.file_exists(base.path_join("Data/active.json")) and not is_instance_valid(recovery_dialog) and not mods.safe_mode and is_instance_valid(browser) and get_tree().current_scene==get_node_or_null("/root/Menu")
 
 func _load_menu_shortcut():
     menu_shortcut=MENU_SHORTCUTS[0]
@@ -892,7 +977,7 @@ func _open_sheet():
                 _list_mods()))
         buttons.add_child(_button(_t("Reset session","卸载本次加载"),func():
             if _idle():
-                if not prepared.is_empty():
+                if not prepared.is_empty() or restore_failed:
                     message.text=_t("Previous session mods restored.","已恢复同步前的 MOD。") if _restore_layers() else live.fault
                 else: message.text=_t("Startup mods restored.","已恢复启动时的 MOD。") if live.reset() else live.fault
                 _list_mods()))
@@ -953,6 +1038,9 @@ func _list_mods():
 
 func _toggle(item: Dictionary):
     if not _idle(): return
+    if not prepared.is_empty() or restore_failed:
+        message.text=_t("Reset session before changing the prepared host's mods.","请先重置会话，再修改已同步的房间 MOD。")
+        return
     if live.toggle(item):
         prepared=[]
         saved_layers=[]
@@ -962,6 +1050,9 @@ func _toggle(item: Dictionary):
 
 func _shift(id: String, delta: int):
     if not _idle(): return
+    if not prepared.is_empty() or restore_failed:
+        message.text=_t("Reset session before changing the prepared host's load order.","请先重置会话，再修改已同步房间的加载顺序。")
+        return
     prepared=[]
     saved_layers=[]
     message.text=_t("Order updated. Hover over a warning to see which mod takes priority.","顺序已更新。悬停在冲突项目上可查看生效的 MOD。") if live.move_layer(id,delta) else live.fault

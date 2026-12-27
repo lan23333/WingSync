@@ -1,0 +1,11 @@
+# Lobby switching safety (0.7.12-alpha)
+
+The original 0.4.2 menu integration allowed a new native Join while the previous host's live layer remained prepared or while its native connection was still in flight. It also bypassed synchronization whenever the game had resumed from a restart or a recovery journal existed.
+
+The corrected path restores the exact pre-sync live layers before preparing another room, including relay and vanilla fallbacks. If the previous native join has not yet resolved, it waits rather than stacking another join. The user can still choose the exact prepared direct room and use the game's own multiplayer compatibility checks; the prepared destination is consumed on join. Manual edits to prepared live layers require Reset session first. A failed restoration keeps the snapshot and blocks continuing until restoration succeeds or NDIV is restarted.
+
+For startup/restart sync, the new room requires a second confirmation: **Restore & restart**. The old controller exits its game, restores the original temporary-file journal with the existing verification/rollback and closed-game guards, then opens a clean main menu. Select the new room and review its mods again; the next destination and credentials are not stored or auto-joined. A stranded journal without its controller presents an explicit Exit/Restore setup/manual restart path. Cancel leaves the previous setup unchanged. Failed rollback does not launch another game. A recognized one-time journal-key decision is consumed only by the current controller; no addresses/passwords are logged.
+
+An installed mod with the same ID but a different host version is reviewed, moved to backup only for the approved restart transaction, and restored byte-for-byte at the previous path. Other conflicting/excluded relevant data or TSF packages are temporarily disabled according to host load order; local pure cosmetics remain. Missing local-only content blocks confirmation. No permanent overwrites or automatic Keep installations. Session-only hot layers do not persist across a game process restart. The native multiplayer compatibility check remains the authority; this does not hook private connection recovery logic or bypass game authentication.
+
+See the synthetic loopback tests and local isolated native probe. Actual two-PC gameplay is outside this verification.

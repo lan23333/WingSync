@@ -169,10 +169,100 @@ namespace WingSync {
                 File.Exists(Path.Combine(receiver.Dir,"keep_core.zip")) && File.ReadAllText(receiver.Settings)==before,
                 "temporary session restores permanent mod and player settings without deleting it");
         }
-        static ZipArchive ZipArchiveRead(string path) {return new ZipArchive(File.OpenRead(path),ZipArchiveMode.Read);}
+        static void LobbySwitch(string run) {
+            var a=Profile(run,"SwitchHostA","\"kept\",\"old_layer\"");
+            Add(a,"kept","1","PermanentPack");
+            Add(a,"old_layer","1","LayerA");
+            var guest=Profile(run,"SwitchGuest","");
+            var first=Import(Blob(a.Host(false,true)),guest);
+            Keep.SaveDownloads(guest,first);
+            var keep=first.needed.Select(x=>x.digest).ToArray();
+            Keep.Install(guest,guest.Dir,Keep.Mode.Game,keep);
+            var originalSelection=new Selection{enabled=new[]{"kept","old_layer"},order=new[]{"old_layer","kept"}};
+            new Config(guest.Settings).Save(originalSelection);
+            string permanent=Path.Combine(guest.Dir,"kept.zip"),oldLayer=Path.Combine(guest.Dir,"old_layer.zip");
+            byte[] originalPermanent=File.ReadAllBytes(permanent),originalLayer=File.ReadAllBytes(oldLayer);
+            string before=File.ReadAllText(guest.Settings);
+            var b=Profile(run,"SwitchHostB","\"kept\",\"new_layer\"");
+            Add(b,"kept","2","HostVersion");
+            Add(b,"new_layer","1","LayerB");
+            // TSF packs are multiplayer-relevant even if they contain no data/ JSON.
+            var tsfGuest=Profile(run,"SwitchTsfGuest","\"keep_machine\"");
+            var machine=Child(tsfGuest.Dir,"Machine");
+            Write(machine,"mod.json","{\"id\":\"keep_machine\",\"version\":\"1\",\"name\":\"Keep machine\",\"game_version\":\"0.7.12\"}");
+            Write(Child(Child(machine,"tsf"),"keep_machine"),"tsf.json","{\"id\":\"keep_machine\"}");
+            var bare=tsfGuest.Compare(new Catalog{mods=new Item[0]});
+            Test(bare.startup.SequenceEqual(new[]{"keep_machine"}) && bare.journal.after.Active.Length==0 && bare.details.Any(x=>x.Contains("Temporarily disable")&&x.Contains("keep_machine")),"unwanted installed TSF is disabled rather than retained as cosmetics");
+            var hostB=b.Host(false,true);
+            var listener=new TcpListener(IPAddress.Loopback,0); listener.Start();
+            using(var end=new System.Threading.ManualResetEventSlim()) {
+                var server=Task.Run(()=>Transfer.Serve(hostB,listener,()=>!end.IsSet));
+                try {
+                    int port=((IPEndPoint)listener.LocalEndpoint).Port;
+                    bool declined=false;
+                    try {Transfer.Fetch("127.0.0.1",port,guest,p=>{
+                        Test(p.details.Any(x=>x.Contains("replace local v1")) && p.details.Any(x=>x.Contains("Temporarily disable")&&x.Contains("old_layer")),
+                            "B review identifies same-ID permanent replacement and conflicting old-layer disable");
+                        throw new OperationCanceledException();
+                    });}catch(OperationCanceledException){declined=true;}
+                    Test(declined && File.ReadAllBytes(permanent).SequenceEqual(originalPermanent) && File.ReadAllBytes(oldLayer).SequenceEqual(originalLayer)
+                        && File.ReadAllText(guest.Settings)==before && !guest.Pending,"cancel B leaves permanent ZIP bytes and custom order exactly untouched");
+                    var verified=Transfer.Fetch("127.0.0.1",port,guest,p=>{});
+                    guest.Apply(verified);
+                    Test(guest.Pending && new Config(guest.Settings).Current.Active.SequenceEqual(new[]{"kept","new_layer"}) && !File.Exists(permanent)
+                        && Mods.Scan(guest.Dir)["kept"].version=="2","approved B uses only B active order, temporary replacement");
+                    // B must not prepare another catalog until the previous journal is restored.
+                    Reject(()=>guest.Compare(a.Host(false,true)),"active B journal blocks next host compare");
+                    var key=verified.journal.key;
+                    var switchMethod=typeof(Bridge).GetMethod("ConsumeSwitchRequest",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+                    Test(switchMethod!=null,"restore-restart worker owns a journal-key-bound decision");
+                    string marker=Path.Combine(guest.State,"wing-"+key+".restore");
+                    var wrong=Guid.NewGuid().ToString("N");
+                    Check.WriteNew(Path.Combine(guest.State,"wing-"+wrong+".restore"),new byte[]{49});
+                    Test(!(bool)switchMethod.Invoke(null,new object[]{guest,key}),"unrelated marker cannot relaunch the current session");
+                    Check.WriteNew(marker,new byte[]{48});
+                    Test(!(bool)switchMethod.Invoke(null,new object[]{guest,key}),"invalid restore marker does not authorize relaunch");
+                    File.Delete(marker);
+                    Check.WriteNew(marker,new byte[]{49});
+                    Test((bool)switchMethod.Invoke(null,new object[]{guest,key}) && !File.Exists(marker),"only exact one-time approved marker consumed");
+                    Test(!(bool)switchMethod.Invoke(null,new object[]{guest,key}),"recovery marker cannot be replayed");
+                    guest.Restore();
+                    Test(!guest.Pending && File.ReadAllBytes(permanent).SequenceEqual(originalPermanent) && File.ReadAllBytes(oldLayer).SequenceEqual(originalLayer)
+                        && File.ReadAllText(guest.Settings)==before,"restore returns exact permanent ZIPs and original order before next room");
+                    var reused=Transfer.Fetch("127.0.0.1",port,guest,p=>Test(p.needed.Count==0&&p.details.Any(x=>x.Contains("Use cache")),"B reviewed anew with verified cache reuse"));
+                    Test(reused!=null,"repeated B never silently bypasses review");
+                    var match=guest.Compare(new Catalog{mods=new[]{a.Host(false,true).mods[1],a.Host(false,true).mods[0]}});
+                    Test(match.Matches,"original A matching selection retained after restore");
+                    var missing=b.Host(false,false);
+                    var blocked=guest.Compare(missing,true);
+                    Test(blocked.blocked && blocked.details.Any(x=>x.Contains("Missing local copy")),"B local-only mismatched permanent mod fails safe");
+                } finally {end.Set();server.Wait(10000);}
+            }
+        }      static ZipArchive ZipArchiveRead(string path) {return new ZipArchive(File.OpenRead(path),ZipArchiveMode.Read);}
         static int Main(string[] args) {
             if(args.Length<1) return 2;
             string root=AppDomain.CurrentDomain.BaseDirectory;
+            if(args[0]=="lobby-switch-loop") {
+                // Two synthetic hosts on local-only addresses; no external listener.
+                var fixture=Child(root,"SwitchLoop-"+Guid.NewGuid().ToString("N"));
+                var a=Profile(fixture,"HostA","\"local_layer\"");
+                var b=Profile(fixture,"HostB","\"local_layer\"");
+                foreach(var syntheticHost in new[]{a,b}) {
+                    string ver=syntheticHost==a?"2":"3";
+                    string mod=Add(syntheticHost,"local_layer",ver,"Host"+ver);
+                    Write(mod,"mod.json","{\"id\":\"local_layer\",\"version\":\""+ver+"\",\"name\":\"Host"+ver+"\",\"game_version\":\"0.7.12\"}");
+                }
+                var l1=new TcpListener(IPAddress.Loopback,Transfer.Port);
+                var l2=new TcpListener(IPAddress.Parse("127.0.0.2"),Transfer.Port);
+                l1.Start();l2.Start();
+                Console.WriteLine("SWITCH LOOP READY");
+                var deadline=DateTime.UtcNow.AddMinutes(3);
+                Func<bool> active=()=>DateTime.UtcNow<deadline && !File.Exists(Path.Combine(root,"end.switch.loop"));
+                var one=Task.Run(()=>Transfer.Serve(a.Host(false,true),l1,active));
+                var two=Task.Run(()=>Transfer.Serve(b.Host(false,true),l2,active));
+                Task.WaitAll(one,two);
+                return 0;
+            }
             if(args[0]=="official-loop" || args[0]=="asset-census" || args[0]=="asset-loop" || args[0]=="asset-restore") {
                 if(args[0]=="asset-restore"){
                     var restored=new Session(args[1],args[2]); restored.Restore();
@@ -319,6 +409,7 @@ namespace WingSync {
                 return 0;
             }
             string run=Child(root,"test-"+Guid.NewGuid().ToString("N"));
+            if(args[0]=="lobby-switch") {LobbySwitch(run); Console.WriteLine("COMPLETE "+count); return 0;}
             if(args[0]=="keep") {Permanent(run); Console.WriteLine(count+" permanent-install checks passed"); return 0;}
             string isolated=Child(run,"Portable setup");
             var plugin=Child(isolated,"ModSync");
