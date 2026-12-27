@@ -6,7 +6,7 @@
 
 | Game version | Wing Sync download |
 | --- | --- |
-| 0.7.12-alpha | [v0.4.0-preview (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.4.0-preview) |
+| 0.7.12-alpha | [v0.4.1-preview (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.4.1-preview) |
 | 0.7.9-alpha | [v0.2.0 (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.2.0) |
 
 Both players must use the same compatible version. 0.7.11 and 0.7.13 are untested. For 0.7.12, use the preview release instructions; the main branch guide below is for v0.2.0 / 0.7.9.
@@ -16,19 +16,27 @@ An unofficial in-game mod manager for **Never Die in Vain 0.7.9-alpha**. Press *
 
 ## Preview screenshots
 
-Actual screenshots from the v0.4.0-preview UI running in an isolated NDIV 0.7.12-alpha local loopback test. The transfer used synthetic test data, not a live two-PC session.
+Actual v0.4.1-preview UI from an isolated NDIV 0.7.12-alpha local loopback test with synthetic mod data. This is not a live two-PC session.
 
-**F8 session manager:** load or unload mods, keep downloads, and copy a support log.
+**F8 session manager:** redesigned two-row controls.
 
-![Wing Sync F8 session manager](docs/screenshots/01-session-mods.png)
+![Wing Sync F8 session manager](docs/screenshots/v0.4.1/01-f8.png)
 
-**Downloading:** actual progress, transferred bytes, speed and ETA.
+**Review host mods:** a scrollable list with visible trust notice, Cancel and Sync.
 
-![Wing Sync live download progress](docs/screenshots/03-transfer-progress.png)
+![Wing Sync host review](docs/screenshots/v0.4.1/02-review.png)
 
-**Mods ready:** the game returns to the menu for loadout preparation before joining.
+**Downloading:** real transferred bytes, speed and ETA.
 
-![Wing Sync mods ready notification](docs/screenshots/04-sync-complete.png)
+![Wing Sync download progress](docs/screenshots/v0.4.1/03-transfer.png)
+
+**Keep downloads:** matching bilingual dialog; explicitly select what to retain.
+
+![Wing Sync Keep downloads](docs/screenshots/v0.4.1/04-keep.png)
+
+**Interrupted transfer:** localized failure at 960×540.
+
+![Wing Sync localized transfer failure](docs/screenshots/v0.4.1/05-error-zh.png)
 
 ## Install or try it once
 

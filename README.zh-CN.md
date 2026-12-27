@@ -6,7 +6,7 @@
 
 | 游戏版本 | Wing Sync 下载 |
 | --- | --- |
-| 0.7.12-alpha | [v0.4.0-preview（Windows x64 预览版）](https://github.com/lan23333/WingSync/releases/tag/v0.4.0-preview) |
+| 0.7.12-alpha | [v0.4.1-preview（Windows x64 预览版）](https://github.com/lan23333/WingSync/releases/tag/v0.4.1-preview) |
 | 0.7.9-alpha | [v0.2.0（Windows x64）](https://github.com/lan23333/WingSync/releases/tag/v0.2.0) |
 
 联机双方必须使用同一兼容版本。0.7.11 和 0.7.13 尚未验证。0.7.12 请参阅预览版发行说明；下方主分支指南适用于 v0.2.0 / 0.7.9。
@@ -16,19 +16,27 @@
 
 ## 预览版实机截图
 
-以下为 v0.4.0-preview 在独立 NDIV 0.7.12-alpha 测试环境中的实际游戏截图。本次传输使用合成测试数据及本机回环连接，并非真实双机联机。
+以下为 v0.4.1-preview 在独立 NDIV 0.7.12-alpha 测试环境中的实际游戏截图。传输使用合成测试数据与本机回环，并非真实双机联机。
 
-**F8 会话管理：** 加载或卸载 MOD、保留下载内容及复制支持日志。
+**F8 会话管理：** 新的两行操作栏。
 
-![Wing Sync F8 会话管理](docs/screenshots/01-session-mods.png)
+![Wing Sync F8 会话管理](docs/screenshots/v0.4.1/01-f8.png)
 
-**下载进度：** 实际已下载字节、速度与剩余时间。
+**查看房主 MOD：** 可滚动清单，确认、取消和风险提示始终可见。
 
-![Wing Sync 实时下载进度](docs/screenshots/03-transfer-progress.png)
+![Wing Sync 房主 MOD 预览](docs/screenshots/v0.4.1/02-review.png)
 
-**MOD 已准备完成：** 返回游戏菜单，选择机体后加入。
+**下载进度：** 实际已传输字节、速度与剩余时间。
 
-![Wing Sync MOD 准备完成](docs/screenshots/04-sync-complete.png)
+![Wing Sync 实时下载进度](docs/screenshots/v0.4.1/03-transfer.png)
+
+**保留下载：** 统一配色的双语窗口，明确选择要保留的 MOD。
+
+![Wing Sync 保留下载](docs/screenshots/v0.4.1/04-keep.png)
+
+**传输中断：** 960×540 下的中文错误提示。
+
+![Wing Sync 中文错误提示](docs/screenshots/v0.4.1/05-error-zh.png)
 
 ## 安装与卸载
 
