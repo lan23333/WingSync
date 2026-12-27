@@ -4,7 +4,7 @@
 
 An unofficial in-game mod manager for **Never Die in Vain (NDIV)**. Press **F8** to manage session mods, or review the host's load order and missing files before joining.
 
-**Choose the build that matches the game:** use the existing stable build for **NDIV 0.7.9-alpha** and **Wing Sync v0.4.0-preview** for **NDIV 0.7.12-alpha**. This preview is not a stable upgrade for 0.7.9.
+**Choose the build that matches the game:** use the existing stable build for **NDIV 0.7.9-alpha** and **Wing Sync v0.4.1-preview** for **NDIV 0.7.12-alpha**. This preview is not a stable upgrade for 0.7.9.
 
 ## Install or try it once
 
@@ -22,13 +22,15 @@ NDIV reports **CODE MOD** while Wing Sync is active. Its executable and base res
 
 ## Use the F8 menu
 
+The 0.4.1 preview refreshes Wing Sync's own interface in NDIV's blue-gray and amber palette. Review and sharing lists scroll while their confirmation buttons stay visible. The F8 and Keep downloads windows adapt to smaller displays, and both use the selected English or Chinese language.
+
 At the offline main menu, press **F8** and choose **Load** or **Unload**. Use **Up** and **Down** to change priority. Hover over a conflict warning to see which file wins. **Reset session** restores the startup selection. Use the built-in MODS page for mods already active at startup.
 
 Live loading supports JSON-only callsigns, guns, shields and custom mission data. The live session is limited to 32 mods, 2,048 files and 16 MiB of data across all layers. Larger supported packages are staged for restart instead of hot-loaded. Assets, native research trees, namespaced JSON patches and changes to startup mods require a restart. Switching during a mission is disabled.
 
 ## Sync with friends
 
-For 0.7.12, install **v0.4.0-preview on both PCs** for the same resource rules. The direct wire protocol did not change from the 0.7.12 v0.3.0 candidate; mixed helper builds are not supported because older clients will reject newly eligible resource packs. The 0.7.9 builds target a separate game version and must not be mixed in.
+For 0.7.12, install **v0.4.1-preview on both PCs** for the same resource rules. The direct wire protocol did not change from the 0.7.12 v0.3.0 candidate; mixed helper builds are not supported because older clients will reject newly eligible resource packs. The 0.7.9 builds target a separate game version and must not be mixed in.
 
 **Host** — Open **F8 → Host sharing**, enable sharing and select the mod IDs you have permission to distribute. Save and host normally. Active data mods are listed, along with approved TSF Builder mods. Players must supply matching copies of local-only entries, including the game's bundled examples.
 

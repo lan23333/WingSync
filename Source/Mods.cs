@@ -11,7 +11,7 @@ using System.Runtime.Serialization.Json;
 
 namespace WingSync {
     internal static class Check {
-        public const string GameVersion = "0.7.12", WingVersion = "0.4.0-preview";
+        public const string GameVersion = "0.7.12", WingVersion = "0.4.1-preview";
         public const int MiB = 1024 * 1024;
         public const int MaxPack = 256 * MiB, MaxExpanded = 512 * MiB, MaxCount = 128;
         public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false,true);

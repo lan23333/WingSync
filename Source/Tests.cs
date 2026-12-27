@@ -246,6 +246,12 @@ namespace WingSync {
                 Console.WriteLine("LOOP READY "+progressCatalog.mods[0].size);
                 try {
                     for(int i=0;i<2;i++) {
+                        if(i==1 && args.Length>1 && args[1]=="cancel") {
+                            var cancelWatch=System.Diagnostics.Stopwatch.StartNew();
+                            while(cancelWatch.Elapsed.TotalSeconds<5 && !progressListener.Pending()) System.Threading.Thread.Sleep(50);
+                            Test(!progressListener.Pending(),"UI cancel never requests payload bytes");
+                            break;
+                        }
                         using(var socket=progressListener.AcceptTcpClient())
                         using(var stream=socket.GetStream()) {
                             socket.ReceiveTimeout=10000;

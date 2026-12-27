@@ -17,6 +17,7 @@ var sharing := false
 var was_host := false
 var tick := 0
 var banner: Label
+var notice_panel: PanelContainer
 var transfer_panel: PanelContainer
 var transfer_title: Label
 var transfer_bar: ProgressBar
@@ -32,16 +33,127 @@ var rows: VBoxContainer
 var message: Label
 var following := false
 var joined_at := 0
-var share_dialog: ConfirmationDialog
+var share_dialog: Window
+var share_enabled: CheckBox
 var share_rows: VBoxContainer
 var chinese := false
-var review: ConfirmationDialog
+var review: Window
+var review_allowed := false
 var sync_only := false
 var prepared := []
 var saved_layers := []
 
 func _t(english: String, zh: String) -> String:
     return zh if chinese else english
+
+# A deliberately bounded native Window prevents Godot AcceptDialog sizing
+# from expanding to the text's unconstrained minimum height.
+func _surface(bg: String, edge: String, radius:=6, pad:=9) -> StyleBoxFlat:
+    var s=StyleBoxFlat.new()
+    s.bg_color=Color(bg)
+    s.border_color=Color(edge)
+    s.set_border_width_all(1)
+    s.set_corner_radius_all(radius)
+    for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: s.set_content_margin(side,pad)
+    return s
+
+func _ui_theme() -> Theme:
+    var t=Theme.new()
+    t.default_font_size=16
+    var frame_style=_surface("172534","526B7A",4,6)
+    frame_style.set_content_margin(SIDE_TOP,30)
+    t.set_stylebox("embedded_border","Window",frame_style)
+    t.set_stylebox("embedded_unfocused_border","Window",frame_style)
+    t.set_color("title_color","Window",Color("DCEAF2"))
+    t.set_color("font_color","Label",Color("E2EAF0"))
+    t.set_color("font_color","RichTextLabel",Color("E2EAF0"))
+    t.set_color("default_color","RichTextLabel",Color("E2EAF0"))
+    for state in ["normal","hover","pressed","disabled","focus"]:
+        var fill={"normal":"203244","hover":"30485C","pressed":"172534","disabled":"14202B","focus":"203244"}
+        var edge={"normal":"425C70","hover":"88B5C7","pressed":"F5C567","disabled":"314351","focus":"F5C567"}
+        t.set_stylebox(state,"Button",_surface(fill[state],edge[state],5,7))
+    t.set_color("font_color","Button",Color("EAF2F7"))
+    t.set_color("font_hover_color","Button",Color("FFFFFF"))
+    t.set_color("font_pressed_color","Button",Color("F5C567"))
+    t.set_color("font_disabled_color","Button",Color("8B9DAA"))
+    t.set_color("font_color","CheckBox",Color("E2EAF0"))
+    return t
+
+func _frame(win: Window) -> VBoxContainer:
+    win.wrap_controls=false
+    win.unresizable=true
+    win.theme=_ui_theme()
+    var panel=PanelContainer.new()
+    panel.add_theme_stylebox_override("panel",_surface("101C29","526B7A",0,16))
+    win.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    var stack=VBoxContainer.new()
+    stack.add_theme_constant_override("separation",10)
+    panel.add_child(stack)
+    return stack
+
+func _fit(win: Window, ideal: Vector2i, launch:=false):
+    if not is_instance_valid(win): return
+    var vp:=get_tree().root.size
+    var target:=Vector2i(mini(ideal.x,maxi(360,vp.x-48)),mini(ideal.y,maxi(320,vp.y-64)))
+    win.size=target
+    if launch:
+        if DisplayServer.get_name()=="headless": win.show()
+        else: win.popup_centered(target)
+
+func _relayout():
+    var available:=get_tree().root.size.x
+    if is_instance_valid(transfer_panel):
+        var width:=minf(600.0,maxf(300.0,float(available)-36.0))
+        transfer_panel.offset_left=-width/2.0
+        transfer_panel.offset_right=width/2.0
+    if is_instance_valid(sheet) and sheet.visible: _fit(sheet,Vector2i(860,600))
+    if is_instance_valid(review) and review.visible: _fit(review,Vector2i(760,540))
+    if is_instance_valid(share_dialog) and share_dialog.visible: _fit(share_dialog,Vector2i(760,540))
+
+func _label(text: String, size:=16, color:="E2EAF0") -> Label:
+    var l=Label.new()
+    l.text=text
+    l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    l.add_theme_font_size_override("font_size",size)
+    l.add_theme_color_override("font_color",Color(color))
+    return l
+
+func _scroll(stack: VBoxContainer) -> VBoxContainer:
+    var scroll=ScrollContainer.new()
+    scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.custom_minimum_size.y=40
+    stack.add_child(scroll)
+    var content=VBoxContainer.new()
+    content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    content.add_theme_constant_override("separation",6)
+    scroll.add_child(content)
+    return content
+
+func _primary(b: Button):
+    b.add_theme_stylebox_override("normal",_surface("F5C567","F5C567",5,7))
+    b.add_theme_stylebox_override("hover",_surface("FFE1A0","FFE1A0",5,7))
+    b.add_theme_stylebox_override("pressed",_surface("D4A34B","F5C567",5,7))
+    for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+        b.add_theme_color_override(state,Color("101C29"))
+
+func _footer(stack: VBoxContainer, action: String, yes: Callable, no: Callable, blocked:=false) -> Button:
+    var foot=HBoxContainer.new()
+    foot.add_theme_constant_override("separation",10)
+    stack.add_child(foot)
+    var cancel=_button(_t("Cancel","取消"),no)
+    cancel.name="CancelAction"
+    cancel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    foot.add_child(cancel)
+    var accept=_button(action,yes)
+    accept.name="ConfirmAction"
+    accept.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    accept.disabled=blocked
+    _primary(accept)
+    foot.add_child(accept)
+    cancel.call_deferred("grab_focus")
+    return accept
 
 func _switch_language():
     if not _idle(): return
@@ -84,18 +196,23 @@ func _install():
     var layer := CanvasLayer.new()
     layer.layer = 110
     add_child(layer)
-    banner = Label.new()
-    layer.add_child(banner)
-    banner.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-    banner.offset_top = 36
-    banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    banner.add_theme_font_size_override("font_size",20)
-    banner.add_theme_constant_override("outline_size",8)
-    banner.add_theme_color_override("font_outline_color",Color("09171E"))
-    banner.add_theme_color_override("font_color", Color("F9CB74"))
-    banner.hide()
+    notice_panel=PanelContainer.new()
+    notice_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    notice_panel.add_theme_stylebox_override("panel",_surface("101C29","526B7A",5,10))
+    layer.add_child(notice_panel)
+    notice_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+    notice_panel.offset_left=22
+    notice_panel.offset_right=-22
+    notice_panel.offset_top=24
+    banner=_label("",18,"F5C567")
+    notice_panel.add_child(banner)
+    banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    banner.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    _hide_notice()
+
     _build_transfer_panel(layer)
+    get_tree().root.size_changed.connect(_relayout)
+    _relayout()
     var engine = load(base.path_join("LiveMods.gd"))
     if engine!=null:
         live=engine.new()
@@ -123,21 +240,26 @@ func _build_transfer_panel(layer: CanvasLayer):
     stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
     stack.add_theme_constant_override("separation",8)
     transfer_panel.add_child(stack)
-    transfer_title=Label.new()
+    transfer_title=_label("",18,"F5C567")
     transfer_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     transfer_title.add_theme_color_override("font_color",Color("F5C567"))
     stack.add_child(transfer_title)
     transfer_bar=ProgressBar.new()
-    transfer_bar.custom_minimum_size.y=22
+    transfer_bar.custom_minimum_size.y=23
+    transfer_bar.add_theme_stylebox_override("background",_surface("182939","435C70",5,0))
+    transfer_bar.add_theme_stylebox_override("fill",_surface("F5C567","F5C567",5,0))
+    transfer_bar.add_theme_color_override("font_color",Color("FFFFFF"))
+    transfer_bar.add_theme_color_override("font_outline_color",Color("101C29"))
+    transfer_bar.add_theme_constant_override("outline_size",5)
     transfer_bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
     stack.add_child(transfer_bar)
-    transfer_detail=Label.new()
+    transfer_detail=_label("",16,"E2EAF0")
     transfer_detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     stack.add_child(transfer_detail)
     transfer_panel.hide()
 
 func _transfer_started():
-    banner.hide()
+    _hide_notice()
     transfer_bytes=0
     transfer_sample_at=Time.get_ticks_msec()
     transfer_title.text=_t("WING SYNC   /   Preparing transfer","WING SYNC   /   正在准备传输")
@@ -176,10 +298,31 @@ func _transfer_update(now: int):
         transfer_title.text=_t("WING SYNC   /   Preparing mods","WING SYNC   /   正在准备 MOD")
         transfer_detail.text=bytes
 
-func _notice(message: String, seconds := 6):
+func _hide_notice():
+    if is_instance_valid(banner): banner.hide()
+    if is_instance_valid(notice_panel): notice_panel.hide()
+
+func _error_text(value: String) -> String:
+    if not chinese: return value
+    var known={
+        "Transfer incomplete. Try syncing again.":"传输未完成。请重试同步。",
+        "Host disconnected. Sync canceled.":"房主已断开连接，同步已取消。",
+        "Host mods changed. Review the list again.":"房主 MOD 已更改，请重新查看清单。",
+        "Package changed. Review the list again.":"文件包已更改，请重新查看清单。",
+        "Local mods changed. Review again.":"本地 MOD 已更改，请重新查看。"
+    }
+    if known.has(value): return known[value]
+    if value.begins_with("Files differ from the host manifest for "):
+        return "与房主清单校验不一致："+value.trim_prefix("Files differ from the host manifest for ")
+    return value
+
+func _notice(message: String, seconds := 6, is_error:=false):
     if not is_instance_valid(banner): return
-    banner.text = "WING SYNC   /   "+message.left(175).replace("\n"," ")
+    banner.text = "WING SYNC   /   "+message.left(320).replace("\n"," ")
+    banner.add_theme_color_override("font_color",Color("FFB0A2" if is_error else "F5C567"))
+    notice_panel.add_theme_stylebox_override("panel",_surface("301D24" if is_error else "101C29","D97768" if is_error else "526B7A",6,10))
     hide_after = Time.get_ticks_msec()+seconds*1000
+    notice_panel.show()
     banner.show()
 
 func _bind_menu():
@@ -384,46 +527,40 @@ func _preview_text(data: Dictionary) -> String:
     return "\n\n".join(lines)
 
 func _preview(data: Dictionary):
-    banner.hide()
+    _hide_notice()
     deadline=Time.get_ticks_msec()+155000
-    review=ConfirmationDialog.new()
+    review_allowed=not bool(data.blocked)
+    review=Window.new()
     review.title=_t("Wing Sync   /   Review host mods","Wing Sync   /   查看房主 MOD")
     review.transient=true
     review.exclusive=true
-    review.ok_button_text=_t("Sync Mod","同步 MOD") if sync_only else _t("Sync & Join","同步并加入")
-    review.cancel_button_text=_t("Cancel","取消")
     add_child(review)
-    var box=VBoxContainer.new()
-    box.custom_minimum_size=Vector2(660,380)
-    box.add_theme_constant_override("separation",12)
-    review.add_child(box)
-    var heading=Label.new()
-    heading.text=str(data.sizes.size())+_t(" host mods    /    Download  "," 个房主 MOD    /    下载量  ")+_size(int(data.download))
-    heading.add_theme_font_size_override("font_size",21)
-    heading.add_theme_color_override("font_color",Color("F5C567"))
+    review.close_requested.connect(_decide.bind(false))
+    review.window_input.connect(func(e):
+        if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE: _decide(false))
+    var box=_frame(review)
+    var count: int=data.sizes.size()
+    var heading=_label(str(count)+_t(" host mod" if count==1 else " host mods"," 个房主 MOD")+_t("   /   Download ","   /   下载量 ")+_size(int(data.download)),22,"F5C567")
     box.add_child(heading)
     var list=RichTextLabel.new()
     list.name="ModList"
     list.bbcode_enabled=false
     list.selection_enabled=true
+    list.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     list.size_flags_vertical=Control.SIZE_EXPAND_FILL
+    list.custom_minimum_size.y=48
     list.text=_preview_text(data)
     box.add_child(list)
-    var hint=Label.new()
-    hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    var hint:=_label("",16,"FFB0A2" if data.blocked else "F5C567")
     if data.blocked:
         hint.text=_t("A local-only mod is missing or has a different version. Install the matching files before syncing.","仅限本地匹配的 MOD 缺失或版本不同。请先安装对应版本。")
-        review.get_ok_button().disabled=true
     else:
-        hint.text=_t("Continue only if you trust this host. ","请仅同步可信房主的文件。")
-        hint.text+=_t("NDIV will restart automatically. ","游戏将自动重启。") if data.restart else _t("NDIV restarts automatically if needed. ","必要时游戏会自动重启。")
-        hint.text+=_t("Stay in the menu to choose a machine.","同步后留在菜单选机。") if sync_only else _t("Then join this room.","随后加入房间。")
+        hint.text=_t("Continue only if you trust this host. ","请仅继续您信任的房主文件。")
+        hint.text+=_t("NDIV will restart automatically. ","游戏将自动重启。") if data.restart else _t("NDIV restarts automatically if needed. ","需要时游戏会自动重启。")
+        hint.text+=_t("Stay in the menu to choose a machine.","同步后留在菜单选择机体。") if sync_only else _t("Then join this room.","随后加入房间。")
     box.add_child(hint)
-    review.confirmed.connect(_decide.bind(not data.blocked))
-    review.canceled.connect(_decide.bind(false))
-    review.close_requested.connect(_decide.bind(false))
-    if DisplayServer.get_name()=="headless": review.show()
-    else: review.popup_centered()
+    _footer(box,(_t("Sync Mod","同步 MOD") if sync_only else _t("Sync & Join","同步并加入")),_decide.bind(true),_decide.bind(false),data.blocked)
+    _fit(review,Vector2i(760,540),true)
 
 func _dismiss():
     if is_instance_valid(review):
@@ -433,6 +570,7 @@ func _dismiss():
 
 func _decide(accept: bool):
     if not is_instance_valid(review) or token.is_empty(): return
+    if accept and not review_allowed: return
     _dismiss()
     if not _flag(token,"allow" if accept else "cancel"):
         _continue_native(_t("ERROR Cannot save the decision. Sync canceled.","ERROR 无法保存确认结果，已取消。"))
@@ -453,7 +591,7 @@ func _continue_native(result: String):
         if sync_only:
             _notice(_t("Host sharing unavailable. Check TCP 17779 and the host's Wing Sync version.","房主未开启同步或无法连接，请检查版本和 TCP 17779。"))
             return
-        banner.hide()
+        _hide_notice()
     elif result in ["MATCH","LOADED"]:
         if sync_only:
             prepared=[args[0],args[1]]
@@ -464,7 +602,7 @@ func _continue_native(result: String):
         joined_at=Time.get_ticks_msec()
         _notice(_t("Mods ready. Joining…","MOD 已就绪，正在加入 …"),4)
     else:
-        _notice(result.trim_prefix("ERROR "),10)
+        _notice(_error_text(result.trim_prefix("ERROR ")),12,true)
         return
     if is_instance_valid(browser) and original.is_valid(): original.callv(args)
 
@@ -503,7 +641,7 @@ func _process(_dt):
     var now := Time.get_ticks_msec()
     if now<tick or not is_instance_valid(banner): return
     tick = now+150
-    if banner.visible and now>hide_after: banner.hide()
+    if banner.visible and now>hide_after: _hide_notice()
     if not is_instance_valid(browser): _bind_menu()
     if is_instance_valid(browser) and browser.visible: _decorate()
     if not token.is_empty():
@@ -567,7 +705,7 @@ func _process(_dt):
             _notice(_t("Sharing mods on TCP port 17779","已开启 MOD 同步 · TCP 17779"))
         elif not result.is_empty():
             server_token = ""
-            _notice(result.trim_prefix("ERROR "),10)
+            _notice(_error_text(result.trim_prefix("ERROR ")),12,true)
 
 func _exit_tree():
     if not server_token.is_empty(): _stop_server()
@@ -590,53 +728,37 @@ func _input(event):
 func _button(text: String, action: Callable) -> Button:
     var button=Button.new()
     button.text=text
-    button.custom_minimum_size=Vector2(120,38)
+    button.custom_minimum_size=Vector2(0,38)
     button.pressed.connect(action)
     return button
 
 func _open_sheet():
     if not is_instance_valid(sheet):
         sheet=Window.new()
-        sheet.title=_t("Wing Sync   /   Live Mod Manager","Wing Sync   /   动态 MOD 加载器")
-        sheet.size=Vector2i(780,480)
+        sheet.title=_t("Wing Sync   /   Live Mod Manager","Wing Sync   /   动态 MOD 管理器")
         sheet.exclusive=true
         sheet.transient=true
         add_child(sheet)
         sheet.close_requested.connect(sheet.hide)
         sheet.window_input.connect(func(e):
             if e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE,KEY_F8]: sheet.hide())
-        var backdrop=ColorRect.new()
-        backdrop.color=Color("101C29")
-        sheet.add_child(backdrop)
-        backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-        var box=VBoxContainer.new()
-        sheet.add_child(box)
-        box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT,Control.PRESET_MODE_MINSIZE,22)
-        box.add_theme_constant_override("separation",12)
+        var box=_frame(sheet)
         var heading=HBoxContainer.new()
         box.add_child(heading)
-        var title=Label.new()
+        var title=_label(_t("Session mods","本次游戏 / 动态 MOD"),24,"F5C567")
         title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        title.text=_t("Session mods","本次游戏   /   动态 MOD")
-        title.add_theme_font_size_override("font_size",24)
-        title.add_theme_color_override("font_color",Color("F5C567"))
         heading.add_child(title)
-        heading.add_child(_button("English" if chinese else "简体中文",_switch_language))
-        var help=Label.new()
-        help.text=_t("Load JSON-only callsigns, guns, shields and custom missions. If two mods change the same file, the last one in the list wins.","支持呼号、枪械、盾牌和自定义任务的纯 JSON 包。加载顺序以后加载的为准。")
-        help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        box.add_child(help)
-        var scroller=ScrollContainer.new()
-        scroller.size_flags_vertical=Control.SIZE_EXPAND_FILL
-        box.add_child(scroller)
-        rows=VBoxContainer.new()
-        rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        scroller.add_child(rows)
-        message=Label.new()
-        message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        message.add_theme_color_override("font_color",Color("93DCD0"))
+        var language=_button("English" if chinese else "简体中文",_switch_language)
+        language.custom_minimum_size.x=100
+        heading.add_child(language)
+        box.add_child(_label(_t("Load JSON-only callsigns, guns, shields and custom missions. If two mods change the same file, the last one wins.","支持呼号、枪械、盾牌和自定义任务的纯 JSON 数据。冲突时以后加载的为准。"),15,"B9CBD8"))
+        rows=_scroll(box)
+        message=_label("",15,"93DCD0")
         box.add_child(message)
-        var buttons=HBoxContainer.new()
+        var buttons=GridContainer.new()
+        buttons.columns=3
+        buttons.add_theme_constant_override("h_separation",8)
+        buttons.add_theme_constant_override("v_separation",8)
         box.add_child(buttons)
         buttons.add_child(_button(_t("Refresh","刷新列表"),func():
             if _idle():
@@ -649,19 +771,16 @@ func _open_sheet():
                 else: message.text=_t("Startup mods restored.","已恢复启动时的 MOD。") if live.reset() else live.fault
                 _list_mods()))
         buttons.add_child(_button(_t("Host sharing…","房主分享 …"),_sharing_options))
-        var spacer=Control.new()
-        spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        buttons.add_child(spacer)
         buttons.add_child(_button(_t("Keep downloads","保留下载"),func():
             if not _idle() or not FileAccess.file_exists(worker): return
             if OS.create_process(worker,["--keep"],false)<1:
                 message.text=_t("Could not open Keep downloads.","无法打开下载保留窗口。")))
         buttons.add_child(_button(_t("Copy support log","复制诊断日志"),_copy_diagnostics))
         buttons.add_child(_button(_t("Close","返回游戏"),sheet.hide))
-    message.text=_t("Changes last for this session. Use the game's MODS menu to manage startup mods.","不修改启动配置。已随游戏启动的 MOD 请在原版 MODS 中管理。")
+        for b in buttons.get_children(): b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    message.text=_t("Changes last for this session. Use the game's MODS menu for startup mods.","热加载仅本次有效。启动 MOD 请到原版 MODS 菜单管理。")
     _list_mods()
-    if DisplayServer.get_name()=="headless": sheet.show()
-    else: sheet.popup_centered()
+    _fit(sheet,Vector2i(860,600),true)
 
 func _list_mods():
     for child in rows.get_children():
@@ -674,12 +793,14 @@ func _list_mods():
     for layer in live.layers: ordered.append(layer.meta)
     for m in mods.found:
         if live.index(m.id)==-1: ordered.append(m)
+    if ordered.is_empty():
+        rows.add_child(_label(_t("No mods found. Add a trusted ZIP or folder in the game mods directory, then refresh.","未找到 MOD。将信任的 ZIP 或目录放入游戏 mods 目录后刷新。"),16,"B9CBD8"))
     for item in ordered:
         var row=HBoxContainer.new()
         rows.add_child(row)
         var caption=Label.new()
         caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        caption.clip_text=true
+        caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         var index: int=live.index(item.id)
         caption.text=(str(index+1)+".   " if index>=0 else "")+str(item.name)+"   "+str(item.version)
         caption.tooltip_text=str(item.id)
@@ -692,10 +813,11 @@ func _list_mods():
         if is_loaded:
             for delta in [-1,1]:
                 var shift=_button(_t("Up","上移") if delta<0 else _t("Down","下移"),_shift.bind(item.id,delta))
-                shift.custom_minimum_size.x=66
+                shift.custom_minimum_size.x=58
                 shift.disabled=index+delta<0 or index+delta>=live.layers.size()
                 row.add_child(shift)
         var action=_button(_t("Unload","卸载") if is_loaded else _t("Load","加载"),_toggle.bind(item))
+        action.custom_minimum_size.x=122
         if active.has(item.id) or not item.ok:
             action.text=_t("At startup","启动时已加载") if active.has(item.id) else _t("Unavailable","不可用")
             action.disabled=true
@@ -732,51 +854,50 @@ func _copy_diagnostics():
 
 func _sharing_options():
     if not _idle(): return
-    if not is_instance_valid(share_dialog):
-        share_dialog=ConfirmationDialog.new()
-        share_dialog.title=_t("Host sharing   /   TCP 17779","房主分享   /   TCP 17779")
-        share_dialog.transient=true
-        share_dialog.exclusive=true
-        share_dialog.ok_button_text=_t("Save","保存授权")
-        share_dialog.cancel_button_text=_t("Cancel","取消")
-        sheet.add_child(share_dialog)
-        share_dialog.confirmed.connect(_save_sharing)
-        var stack=VBoxContainer.new()
-        stack.custom_minimum_size=Vector2(592,300)
-        share_dialog.add_child(stack)
-        var note=Label.new()
-        note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        note.text=_t("While you host, anyone who can reach TCP 17779 can see active data mods and approved TSF mods and download the files you select. Your room password does not protect downloads. Only share files you have permission to distribute.","开房期间自动公开已加载的数据 MOD 和获授权的机甲 MOD 清单。勾选的文件可被能连到 TCP 17779 的人下载，不受房间密码保护。请只勾选有权分发的内容。")
-        stack.add_child(note)
-        var scroll=ScrollContainer.new()
-        scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-        stack.add_child(scroll)
-        share_rows=VBoxContainer.new()
-        scroll.add_child(share_rows)
-    for child in share_rows.get_children():
-        share_rows.remove_child(child)
-        child.queue_free()
+    if is_instance_valid(share_dialog):
+        share_dialog.hide()
+        share_dialog.queue_free()
+    share_dialog=Window.new()
+    share_dialog.title=_t("Host sharing   /   TCP 17779","房主分享   /   TCP 17779")
+    share_dialog.transient=true
+    share_dialog.exclusive=true
+    sheet.add_child(share_dialog)
+    share_dialog.close_requested.connect(share_dialog.hide)
+    share_dialog.window_input.connect(func(e):
+        if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE: share_dialog.hide())
+    var stack=_frame(share_dialog)
+    stack.add_child(_label(_t("Sharing permissions","MOD 分享授权"),22,"F5C567"))
+    stack.add_child(_label(_t("Anyone who can reach TCP 17779 can download the files you select. Room passwords do not protect this service. Share only files you have permission to distribute.","能访问 TCP 17779 的人均可下载已授权文件，此服务不受房间密码保护。只分享您有权分发的文件。"),15,"F5C567"))
     var path=base.path_join("Data/share.txt")
     var enabled=FileAccess.file_exists(path)
     var allowed=FileAccess.get_file_as_string(path).split("\n") if enabled else PackedStringArray()
-    var service=CheckBox.new()
-    service.text=_t("Enable sharing while hosting","开房时启用同步服务")
-    service.button_pressed=enabled
-    share_rows.add_child(service)
+    share_enabled=CheckBox.new()
+    share_enabled.text=_t("Enable sharing while hosting","开房时启用同步服务")
+    share_enabled.button_pressed=enabled
+    stack.add_child(share_enabled)
+    share_rows=_scroll(stack)
     for item in mods.found:
         if not item.ok or item.id in ["example_callsigns","example_equipment"]: continue
         if _active_ids([item])=="ids:": continue
         var check=CheckBox.new()
-        check.text=_t("Share   ","传输   ")+str(item.id)+"    "+str(item.version)
+        check.text=str(item.id)+"  v"+str(item.version)
+        check.tooltip_text=check.text
+        check.clip_text=true
         check.set_meta("mod_id",item.id)
         check.button_pressed=allowed.has(item.id)
         share_rows.add_child(check)
-    share_dialog.popup_centered()
+    if share_rows.get_child_count()==0:
+        share_rows.add_child(_label(_t("No eligible installed mods to share.","没有符合分享条件的本地 MOD。"),15,"B9CBD8"))
+    stack.add_child(_label(_t("Only the checked files may be downloaded. Save to apply your choices.","只有勾选的文件允许下载。保存后才会应用。"),15,"B9CBD8"))
+    _footer(stack,_t("Save","保存授权"),func():
+        _save_sharing()
+        share_dialog.hide(),share_dialog.hide)
+    _fit(share_dialog,Vector2i(760,540),true)
 
 func _save_sharing():
     if not _idle(): return
     var path=base.path_join("Data/share.txt")
-    if not share_rows.get_child(0).button_pressed:
+    if not is_instance_valid(share_enabled) or not share_enabled.button_pressed:
         if FileAccess.file_exists(path) and DirAccess.remove_absolute(path)!=OK:
             message.text=_t("Could not turn off sharing. Check file permissions.","未能关闭分享，请检查文件权限。")
         else: message.text=_t("Host sharing disabled.","房主分享已关闭。")
