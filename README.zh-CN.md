@@ -50,3 +50,14 @@
 设置、分享权限、下载缓存和恢复记录都保存在 `ModSync\Data`，请勿对外分享。重启切换可能临时调整游戏的 `mods` 目录和 `settings.cfg` 中的 MOD 列表，正常退出后会还原。异常中断时，请先关闭游戏，在 `NDIV-ModSync.exe` 中点击 **Restore setup**，恢复成功后再卸载。安装或临时启动出现错误时查看 `ModSync\last-error.txt`。
 
 本地已验证 0.7.12-alpha (e88dd6f+) 游戏启动、F8 加载/卸载、JOIN WING 的 Sync Mod 按钮、本机回环预览及下载、下载数据在游戏内加载和回滚、自动重启后注册合成机体以及退出后还原测试配置；53 项自动测试通过。原生研发数据和命名空间 JSON patch 必须重启。真实双机联机尚未验证，不支持其他版本。首次安装须先启动游戏并保存设置。发布包不含游戏文件。
+
+
+### 永久保留同步下载的 MOD
+
+离线主菜单按 **F8 → 保留下载**；关闭游戏后也可打开 `ModSync\NDIV-ModSync.exe` 点 **Keep downloads**。同步只保存本地缓存，不会自动把 MOD 装进游戏。勾选要保留的版本，核对保存位置和缺少的依赖，再单独确认。保存前会重新验证每个 ZIP；内容一致的不重复写入，同 ID 不同内容或文件名冲突不会覆盖。不自动启用 MOD 或修改加载顺序。
+
+- **Install to NDIV**：完全退出游戏，保留小窗口，安装到 `mods\<mod-id>.zip`。重启后在游戏的 MODS 页面启用。临时 Wing Sync 同步恢复时不会删除永久安装的 ZIP。
+- **Add to Manager store**：选 [NDIV Mod Manager](https://github.com/Moistbobo/ndiv-mod-manager) 设置里的 **Mods folder**（通常是管理器 EXE 旁的 `store`，不是游戏的 `mods`）。刷新管理器，由它管理启停和卸载。避免同时装到两个地方，管理器不会覆盖游戏中不归它管理的文件。
+- **Export ZIPs**：不知道管理器路径时可导出到单独文件夹，然后把 ZIP 拖进管理器导入。
+
+兼容指遵循社区管理器 v0.5.0 的标准 ZIP 和仓库结构，不代表它的所有功能已在游戏 0.7.12 实测。需要额外脚本或 `override.cfg` 的 MOD 仍需手动安装，Wing Sync 不会自动复制或执行那些脚本。每个 ZIP 都在完整写好后才发布；若保存窗口被强制终止，请核对实际保存的文件清单。

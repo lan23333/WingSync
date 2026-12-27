@@ -567,6 +567,10 @@ func _open_sheet():
         var spacer=Control.new()
         spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
         buttons.add_child(spacer)
+        buttons.add_child(_button(_t("Keep downloads","保留下载"),func():
+            if not _idle() or not FileAccess.file_exists(worker): return
+            if OS.create_process(worker,["--keep"],false)<1:
+                message.text=_t("Could not open Keep downloads.","无法打开下载保留窗口。")))
         buttons.add_child(_button(_t("Close","返回游戏"),sheet.hide))
     message.text=_t("Changes last for this session. Use the game's MODS menu to manage startup mods.","不修改启动配置。已随游戏启动的 MOD 请在原版 MODS 中管理。")
     _list_mods()

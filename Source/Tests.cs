@@ -73,6 +73,77 @@ namespace WingSync {
                 return output.ToArray();
             }
         }
+        static void Permanent(string run) {
+            var producer=Profile(run,"KeepHost","\"keep_addon\",\"keep_core\"");
+            string addon=Add(producer,"keep_addon","2","Addon");
+            Write(addon,"mod.json","{\"id\":\"keep_addon\",\"name\":\"Addon\",\"version\":\"2\",\"game_version\":\"0.7.12\",\"requires\":[\"keep_core\"]}");
+            Add(producer,"keep_core","1","Core");
+            var package=Blob(producer.Host(false,true));
+            var receiver=Profile(run,"KeepGuest","\"my_other_mod\"");
+            var before=File.ReadAllText(receiver.Settings);
+            Plan received=Import(package,receiver);
+            var staged=Bridge.StageLive(receiver,received,new string[0],Path.Combine(run,"keep"));
+            Test(staged!=null && staged.Length==2,"live downloads were staged outside the startup directory");
+            Keep.SaveDownloads(receiver,received);
+            var listed=Keep.Downloads(receiver);
+            Test(listed.Length==2 && listed.Single(x=>x.id=="keep_addon").requires.SequenceEqual(new[]{"keep_core"})
+                && !Directory.EnumerateFileSystemEntries(receiver.Dir).Any() && File.ReadAllText(receiver.Settings)==before,
+                "download cache is not installed, enabled, or applied to the settings");
+            string addonDigest=received.needed.Single(x=>x.id=="keep_addon").digest;
+            string coreDigest=received.needed.Single(x=>x.id=="keep_core").digest;
+            string store=Child(run,"CommunityStore");
+            string managerProfile=Path.Combine(run,"profiles.json");
+            Write(run,"profiles.json","{\"current\":\"my-profile\",\"my-profile\":[\"keep_existing\"]}");
+            var managerBefore=File.ReadAllText(managerProfile);
+            var closure=Keep.Resolve(receiver,store,Keep.Mode.Manager,new[]{addonDigest});
+            Test(closure.OrderBy(x=>x).SequenceEqual(new[]{addonDigest,coreDigest}.OrderBy(x=>x)),"include missing cached dependencies in final review");
+            Reject(()=>Keep.Install(receiver,store,Keep.Mode.Manager,new[]{addonDigest}),"an unconfirmed dependency is not installed");
+            var saved=Keep.Install(receiver,store,Keep.Mode.Manager,closure);
+            Test(saved.written==2 && File.Exists(Path.Combine(store,"keep_addon.zip")) && File.Exists(Path.Combine(store,"keep_core.zip"))
+                && File.ReadAllText(managerProfile)==managerBefore && File.ReadAllText(receiver.Settings)==before,
+                "manager gets regular ZIPs; profiles and load order are not touched");
+            using(var z=ZipArchiveRead(Path.Combine(store,"keep_addon.zip"))) {
+                using(var ms=new MemoryStream()) {
+                    using(var rootManifest=z.GetEntry("mod.json").Open()) rootManifest.CopyTo(ms);
+                    Test(Check.Utf8.GetString(ms.ToArray()).Contains("\"requires\":[\"keep_core\"]"),"root community manifest preserved verbatim");
+                }
+            }
+            Test(Keep.Install(receiver,store,Keep.Mode.Manager,closure).existing==2,"identical install is deduplicated");
+            var export=Child(run,"WingSyncExport");
+            Test(Keep.Install(receiver,export,Keep.Mode.Export,Keep.Resolve(receiver,export,Keep.Mode.Export,new[]{addonDigest})).written==2,
+                "drag-and-drop export includes verified originals and dependencies");
+            var conflict=Child(run,"Conflict");
+            var conflictZip=Path.Combine(conflict,"keep_addon.zip");
+            Check.WriteNew(conflictZip,new byte[]{1,2,3});
+            Reject(()=>Keep.Install(receiver,conflict,Keep.Mode.Manager,closure),"filename collision is not overwritten");
+            Test(Directory.GetFiles(conflict).Length==1 && File.ReadAllBytes(conflictZip).SequenceEqual(new byte[]{1,2,3}),"no partial install after preflight conflict");
+            var conflictGame=Profile(run,"VersionCollision","\"keep_addon\"");
+            Add(conflictGame,"keep_addon","1","UnrelatedDisplayName");
+            Reject(()=>Keep.Install(receiver,conflictGame.Dir,Keep.Mode.Manager,closure),"same manifest ID under different name is not overwritten");
+            var failed=Child(run,"KeepFailed");
+            Reject(()=>Keep.Install(receiver,failed,Keep.Mode.Manager,closure,path=>{
+                if(path.EndsWith("keep_core.zip",StringComparison.Ordinal)) throw new IOException("Synthetic failure during second publish.");
+            }),"publish failure rolls back new files");
+            Test(!Directory.EnumerateFileSystemEntries(failed).Any(),"rollback leaves no ZIPs or partial files");
+            var cache=Path.Combine(receiver.State,coreDigest+".cache");
+            byte[] originalCache=File.ReadAllBytes(cache);
+            File.WriteAllBytes(cache,File.ReadAllBytes(Path.Combine(store,"keep_addon.zip")));
+            Reject(()=>Keep.Install(receiver,Child(run,"KeepTampered"),Keep.Mode.Manager,closure),"modified download cache is revalidated");
+            File.WriteAllBytes(cache,originalCache);
+            Test(Keep.Install(receiver,receiver.Dir,Keep.Mode.Game,closure).written==2 && File.ReadAllText(receiver.Settings)==before,
+                "permanent native files installed disabled without editing player settings");
+            var changedHost=Profile(run,"ChangedKeepHost","\"keep_addon\"");
+            Add(changedHost,"keep_addon","3","ChangedAddon");
+            var next=Import(Blob(changedHost.Host(false,true)),receiver);
+            var permanent=File.ReadAllBytes(Path.Combine(receiver.Dir,"keep_addon.zip"));
+            receiver.Apply(next);
+            Reject(()=>Keep.Install(receiver,receiver.Dir,Keep.Mode.Game,closure),"temporary setup blocks concurrent permanent game install");
+            receiver.Restore();
+            Test(File.ReadAllBytes(Path.Combine(receiver.Dir,"keep_addon.zip")).SequenceEqual(permanent) &&
+                File.Exists(Path.Combine(receiver.Dir,"keep_core.zip")) && File.ReadAllText(receiver.Settings)==before,
+                "temporary session restores permanent mod and player settings without deleting it");
+        }
+        static ZipArchive ZipArchiveRead(string path) {return new ZipArchive(File.OpenRead(path),ZipArchiveMode.Read);}
         static int Main(string[] args) {
             if(args.Length<1) return 2;
             string root=AppDomain.CurrentDomain.BaseDirectory;
@@ -179,6 +250,7 @@ namespace WingSync {
                 return 0;
             }
             string run=Child(root,"test-"+Guid.NewGuid().ToString("N"));
+            if(args[0]=="keep") {Permanent(run); Console.WriteLine(count+" permanent-install checks passed"); return 0;}
             string isolated=Child(run,"Portable setup");
             var plugin=Child(isolated,"ModSync");
             foreach(string name in new[]{"WingSync.gd","LiveMods.gd","NDIV-ModSync.exe"}) Write(plugin,name,"fixture");
@@ -334,6 +406,7 @@ namespace WingSync {
             guest.Restore();
             Test(File.ReadAllText(guest.Settings)==original.Replace("fov=90","fov=72") && Directory.Exists(older)
                 && Mods.Scan(guest.Dir)["bravo"].version=="1" && !guest.Pending,"restore originals and keep other settings");
+            Permanent(run);
             var again=Import(pack,guest);
             Test(again.needed.Count==0,"second join uses verified cache");
             guest.Apply(again);

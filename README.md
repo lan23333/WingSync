@@ -56,6 +56,20 @@ Wing Sync keeps its own preferences, permissions, downloads and recovery journal
 
 If a session is interrupted, close NDIV and open `ModSync\NDIV-ModSync.exe` → **Restore setup** before uninstalling. Keep the folder until restoration succeeds. Run **Uninstall.cmd** after an interrupted portable launch if the registration remains. Setup errors appear in `ModSync\last-error.txt`.
 
+
+
+### Keep a downloaded mod
+
+From the offline main menu, open **F8 → Keep downloads**. You can also open `ModSync\NDIV-ModSync.exe` and click **Keep downloads** after closing the game. Nothing is kept as an installed mod by default. New live-session downloads and restored restart-session downloads are available in this list while their local cache exists.
+
+Select explicitly, then review the mod IDs, versions, destination, and any missing dependencies that will be included. Wing Sync revalidates the cached data before saving each normal ZIP with its root `mod.json`. Existing identical content is reused; conflicting IDs or filenames are refused. It never re-enables a mod or changes load order on its own.
+
+- **Install to NDIV:** close NDIV completely, leave the picker open, and install to the game's `mods\<mod-id>.zip`. Restart and enable it in NDIV's MODS menu. Temporary Wing Sync changes do not delete your permanently installed ZIP.
+- **Add to Manager store:** choose the **Mods folder** configured in [NDIV Mod Manager](https://github.com/Moistbobo/ndiv-mod-manager), usually `store` beside its executable. This is **not** the game's `mods` folder. Refresh or reopen the manager, then use its own profiles to deploy, disable, or delete the mod. Enable the mod/dependencies in NDIV's MODS menu if needed. Do not install the same ID to both locations; the manager refuses to replace unmanaged files in the game directory.
+- **Export ZIPs:** save to a separate folder and drag the ZIPs into the manager to import them. This is useful if you don't know the configured store location.
+
+Community compatibility refers to the [v0.5.0 manager's ZIP import and separate store format](https://github.com/Moistbobo/ndiv-mod-manager/releases/tag/v0.5.0), not assurance that all its features work with NDIV 0.7.12. Game compatibility comes from the package's actual data, not the file name. Wing Sync does not copy or run the companion scripts or `override.cfg` some community packages need. Those components remain manual-only. A failed batch restores files it successfully published, provided they were not changed externally. If the process is forcibly interrupted, check the destination: each published ZIP is complete, but the entire list may not have been saved.
+
 ## Build and checks
 
 On Windows x64 run `Source\build.cmd` from the repository. It uses the .NET Framework C# compiler and writes `ModSync\NDIV-ModSync.exe`. Run `Source\package.ps1 -Version 0.3.0` in PowerShell to build a release under `dist`. Use a new version or archive the previous ZIP first.

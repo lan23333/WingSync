@@ -260,7 +260,10 @@ namespace WingSync {
                     var staged=StageLive(session,plan,current,ReplyFile(token));
                     string response=staged==null?"RESTART":"LIVE "+Check.Utf8.GetString(Check.Encode(staged));
                     Reply(token,response);replied=true;
-                    if(!WaitForExit(game,token)) return 0;
+                    if(!WaitForExit(game,token)) {
+                        if(staged!=null) Keep.SaveDownloads(session,plan);
+                        return 0;
+                    }
                     Play(session,plan,resume,args[4]=="headless");
                     return 0;
                 }

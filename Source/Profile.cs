@@ -265,6 +265,9 @@ namespace WingSync {
                 && fresh.startup.SequenceEqual(plan.startup),"Your setup changed. Preview again.");
         }
         public void Apply(Plan plan) {
+            using(var guard=new Keep.Guard(Dir)) ApplyLocked(plan);
+        }
+        private void ApplyLocked(Plan plan) {
             EnsureStopped();
             Recheck(plan);
             var r=plan.journal;
@@ -299,6 +302,9 @@ namespace WingSync {
             }
         }
         public void Restore(bool confirmChanged = false) {
+            using(var guard=new Keep.Guard(Dir)) RestoreLocked(confirmChanged);
+        }
+        private void RestoreLocked(bool confirmChanged) {
             EnsureStopped();
             Check.Plain(State); Check.Plain(Active);
             var r=Check.Decode<Record>(File.ReadAllBytes(Active));
