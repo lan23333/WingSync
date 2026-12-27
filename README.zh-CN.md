@@ -6,31 +6,43 @@
 
 | 游戏版本 | Wing Sync 下载 |
 | --- | --- |
+| 0.7.13-alpha | [v0.4.7-preview（Windows x64 预览版）](https://github.com/lan23333/WingSync/releases/tag/v0.4.7-preview) |
 | 0.7.12-alpha | [v0.4.6-preview（Windows x64 预览版）](https://github.com/lan23333/WingSync/releases/tag/v0.4.6-preview) |
 | 0.7.9-alpha | [v0.2.0（Windows x64）](https://github.com/lan23333/WingSync/releases/tag/v0.2.0) |
 
-联机双方必须使用同一兼容版本。0.7.11 和 0.7.13 尚未验证。0.7.12 请参阅预览版发行说明；下方主分支指南适用于 v0.2.0 / 0.7.9。
+房主和访客须使用相同游戏版本及对应的 Wing Sync 版本。0.7.11 与其他未列出的版本尚未验证。下方主分支指南仍适用于 v0.2.0 / 0.7.9；0.7.12、0.7.13 请参阅各自预览版说明。
 
 
 适用于 **Never Die in Vain 0.7.9-alpha** 的非官方游戏内 MOD 管理器。默认界面为英文，在主菜单按 **F8**，点右上角的 **简体中文** 即可切换。游戏本身的语言设置保持不变。
 
-## NDIV 0.7.12-alpha 预览版：v0.4.6
+## NDIV 0.7.13-alpha 预览版：v0.4.7
 
-当前预览版新增 WING SYNC 可见按钮和可配置快捷键（默认 F9，不占用科技树 MOD 的 F8）。换房前恢复上一房间的临时 MOD；需要重启时可选择“恢复并重启”，再重新选择新房间并确认列表。永久 MOD 受到保护，保留下载必须明确确认。详见[当前预览版使用说明](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/README.zh-CN.md)和[换房、冲突及恢复场景说明](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/lobby-switch.zh-CN.md)。
+0.7.13 兼容版本保留 WING SYNC 可见入口、可配置快捷键（默认 F9，不占用科技树 MOD 的 F8）、复核临时同步、换房恢复以及原生 Keep 保留下载。严格检查游戏版本，不会将明确仅支持 0.7.12 的 MOD 自动改标为 0.7.13。参阅[v0.4.7 使用说明](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/README.zh-CN.md)、[0.7.13 兼容性与验证（英文）](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/compat-0713.md)及[换房、冲突与恢复场景](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/lobby-switch.zh-CN.md)。
 
-更新前关闭 NDIV，先完成未结束的恢复事务，并保留 ModSync/Data、已安装 MOD 和游戏存档。0.7.12-alpha 的联机双方都使用 v0.4.6-preview；0.7.9 稳定版不受影响。
+**0.7.12-alpha** 的房主和访客继续使用 **v0.4.6-preview**，参阅[使用说明](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/README.zh-CN.md)与[场景说明](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/lobby-switch.zh-CN.md)。0.7.9 的 v0.2.0 稳定版不受影响。更新前关闭 NDIV、完成未结束恢复事务，并保留 ModSync/Data、已安装的 MOD 和游戏存档。
 
-## 当前预览版实机截图
+## 当前预览版实机截图（v0.4.7 / 0.7.13-alpha）
 
-0.7.12-alpha 最终菜单入口的独立实机验证截图（1280×800）。房间列表特意留空，未进行真实双机联机。主菜单的渲染器提示来自独立游戏测试环境，不是 Wing Sync 错误。
+0.7.13-alpha 原生界面实机验证截图。主菜单左上角和离线房间选择右下角显示 WING SYNC。房间列表故意留空，没有玩家或地址；尚未验证真实双机联机。截图中独立 OpenGL 测试的渲染器提示不是 Wing Sync 错误。
 
-**主菜单：** 左上角 WING SYNC。
+**主菜单：**
 
-[![Wing Sync 主菜单入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+[![Wing Sync 0.7.13 主菜单入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.7-preview/docs/screenshots/v0.4.7/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/screenshots/v0.4.7/main-menu.png)
 
-**离线房间选择：** 右下角 WING SYNC。
+**离线房间选择：**
 
-[![Wing Sync 离线房间选择入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
+[![Wing Sync 0.7.13 离线房间选择入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.7-preview/docs/screenshots/v0.4.7/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/screenshots/v0.4.7/room-selection.png)
+
+<details>
+<summary>旧版预览截图（0.7.12-alpha / v0.4.6、v0.4.1–v0.4.2）</summary>
+
+**v0.4.6 主菜单（0.7.12-alpha）：**
+
+[![Wing Sync 0.7.12 主菜单入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+
+**v0.4.6 离线房间选择：**
+
+[![Wing Sync 0.7.12 离线房间选择入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
 
 ### 历史预览版截图（v0.4.1–v0.4.2）
 
@@ -63,6 +75,8 @@
 **传输中断：** 960×540 下的中文错误提示。
 
 ![Wing Sync 中文错误提示](docs/screenshots/v0.4.1/05-error-zh.png)
+
+</details>
 
 ## 稳定版 v0.2.0 指南（NDIV 0.7.9-alpha）
 

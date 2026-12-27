@@ -6,31 +6,43 @@
 
 | Game version | Wing Sync download |
 | --- | --- |
+| 0.7.13-alpha | [v0.4.7-preview (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.4.7-preview) |
 | 0.7.12-alpha | [v0.4.6-preview (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.4.6-preview) |
 | 0.7.9-alpha | [v0.2.0 (Windows x64)](https://github.com/lan23333/WingSync/releases/tag/v0.2.0) |
 
-Both players must use the same compatible version. 0.7.11 and 0.7.13 are untested. For 0.7.12, use the preview release instructions; the main branch guide below is for v0.2.0 / 0.7.9.
+Host and guest must use the same game version and matching Wing Sync build. 0.7.11 and other unlisted versions are untested. The main branch guide below remains for v0.2.0 / 0.7.9; use the respective preview instructions for 0.7.12 or 0.7.13.
 
 
 An unofficial in-game mod manager for **Never Die in Vain 0.7.9-alpha**. Press **F8** at the main menu to try data mods for the current session. When you join a supported host, Wing Sync checks the host's load order and files before passing the connection back to NDIV.
 
-## NDIV 0.7.12-alpha preview: v0.4.6
+## NDIV 0.7.13-alpha preview: v0.4.7
 
-The current preview has a visible WING SYNC button and configurable shortcut (F9 by default, leaving F8 to ResearchTree). Switching rooms restores the previous temporary setup before preparing the next host. Restart-based setups offer Restore & restart; reselect the next room and review it again. Installed MODs remain protected and Keep downloads requires explicit approval. See the [current preview instructions](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/README.md) and the [room switching, conflicts and recovery scenario guide](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/lobby-switch.md).
+The 0.7.13 compatibility preview preserves the visible WING SYNC launcher, configurable shortcut (default F9, leaving F8 to ResearchTree), reviewed temporary sync, restore-before-switching behavior and native Keep downloads. It checks the exact game version; MODs explicitly marked only for 0.7.12 are not automatically relabeled to 0.7.13. See [v0.4.7 instructions](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/README.md), [0.7.13 compatibility and verification](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/compat-0713.md), and [room switching, conflicts and recovery](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/lobby-switch.md).
 
-Close NDIV and finish any pending recovery before updating; retain ModSync/Data, your installed MODs and saves. On 0.7.12-alpha use v0.4.6-preview on both peers. The stable 0.7.9 release is unchanged.
+For **0.7.12-alpha**, retain **v0.4.6-preview** on both peers. See its [instructions](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/README.md) and [scenario guide](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/lobby-switch.md). The v0.2.0 stable 0.7.9 release is unchanged. Close NDIV and complete any pending recovery before updating; preserve ModSync/Data, installed MODs and saves.
 
-## Current preview screenshots
+## Current preview screenshots (v0.4.7 / 0.7.13-alpha)
 
-Actual native 0.7.12-alpha final menu-launcher validation captures, at 1280×800. Not a live two-PC session; the server list is deliberately empty. The renderer notice in the main menu belongs to the isolated game test, not Wing Sync.
+Actual native 0.7.13-alpha validation captures. WING SYNC appears upper-left in the main menu and lower-right on the offline room selector. The empty server list contains no real room addresses or players; two-PC gameplay has not been verified. A renderer notice from the isolated OpenGL test is not a Wing Sync error.
 
-**Main menu:** WING SYNC at upper left.
+**Main menu:**
 
-[![Wing Sync main menu launcher](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+[![Wing Sync 0.7.13 main menu launcher](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.7-preview/docs/screenshots/v0.4.7/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/screenshots/v0.4.7/main-menu.png)
 
-**Offline room selection:** WING SYNC at lower right.
+**Offline room selection:**
 
-[![Wing Sync native room selector launcher](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
+[![Wing Sync 0.7.13 native room selector](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.7-preview/docs/screenshots/v0.4.7/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/screenshots/v0.4.7/room-selection.png)
+
+<details>
+<summary>Earlier preview screenshots (0.7.12-alpha / v0.4.6, v0.4.1–v0.4.2)</summary>
+
+**v0.4.6 main menu (0.7.12-alpha):**
+
+[![Wing Sync 0.7.12 main menu launcher](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+
+**v0.4.6 offline room selection:**
+
+[![Wing Sync 0.7.12 native room selector launcher](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
 
 ### Historical preview screenshots (v0.4.1–v0.4.2)
 
@@ -63,6 +75,8 @@ These native captures show the older session manager, host review, transfer and 
 **Interrupted transfer:** localized failure at 960×540.
 
 ![Wing Sync localized transfer failure](docs/screenshots/v0.4.1/05-error-zh.png)
+
+</details>
 
 ## Stable v0.2.0 guide (NDIV 0.7.9-alpha)
 
