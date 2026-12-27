@@ -24,11 +24,11 @@ NDIV reports **CODE MOD** while Wing Sync is active. Its executable and base res
 
 ## Screenshots
 
-Actual native 0.7.12-alpha menu captures from the final visible-launcher test. At the title/main menu the button is upper-left; in offline room selection it is lower-right. The empty server list has no real room addresses or players. The renderer warning is from the isolated game test, not Wing Sync.
+Actual native 0.7.13-alpha (980d9d9+) menu captures from the graphical compatibility test. At the title/main menu the button is upper-left; in offline room selection it is lower-right. The empty server list has no real room addresses or players. The renderer warning is from the isolated game test, not Wing Sync.
 
-[![WING SYNC button on the main menu](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+[![WING SYNC button on the main menu](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.7-preview/docs/screenshots/v0.4.7/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/screenshots/v0.4.7/main-menu.png)
 
-[![WING SYNC button on the empty native room selector](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
+[![WING SYNC button on the empty native room selector](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.7-preview/docs/screenshots/v0.4.7/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/screenshots/v0.4.7/room-selection.png)
 
 ## Use the menu (visible WING SYNC button; optional F9 shortcut)
 

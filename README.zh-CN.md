@@ -8,11 +8,11 @@
 
 ## 游戏内截图
 
-0.7.12-alpha 原生界面实际测试截图。主菜单左上角、离线房间选择右下角分别显示 WING SYNC 按钮。空房间列表没有玩家或地址。图中渲染器提示来自独立测试环境，并非 Wing Sync 错误。
+0.7.13-alpha（980d9d9+）原生界面实际测试截图。主菜单左上角、离线房间选择右下角分别显示 WING SYNC 按钮。空房间列表没有玩家或地址。图中渲染器提示来自独立测试时强制使用 OpenGL，并不是 Wing Sync 错误。
 
-[![主菜单入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+[![主菜单入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.7-preview/docs/screenshots/v0.4.7/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/screenshots/v0.4.7/main-menu.png)
 
-[![离线房间选择入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
+[![离线房间选择入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.7-preview/docs/screenshots/v0.4.7/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.7-preview/docs/screenshots/v0.4.7/room-selection.png)
 
 ## 安装与卸载
 
