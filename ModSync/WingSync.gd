@@ -1,5 +1,5 @@
 extends Node
-# NDIV 0.7.12. The normal menu remains the only code that starts a game connection.
+# NDIV 0.7.13. The normal menu remains the only code that starts a game connection.
 const REQUEST = "NDIV_WING_REQUEST"
 const RESUME = "NDIV_WING_RESUME"
 # Plain F8 belongs to other main-menu mods (e.g. ResearchTree).
@@ -206,7 +206,7 @@ func _install():
     if not mods or not net or not FileAccess.file_exists(worker):
         set_process(false)
         return
-    if not mods.has_method("game_version") or str(mods.game_version()).split("-")[0]!="0.7.12":
+    if not mods.has_method("game_version") or str(mods.game_version()).split("-")[0]!="0.7.13":
         print("WingSync: unsupported game version, menu untouched")
         set_process(false)
         return

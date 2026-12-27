@@ -76,7 +76,7 @@ namespace WingSync {
         static void Permanent(string run) {
             var producer=Profile(run,"KeepHost","\"keep_addon\",\"keep_core\"");
             string addon=Add(producer,"keep_addon","2","Addon");
-            Write(addon,"mod.json","{\"id\":\"keep_addon\",\"name\":\"Addon\",\"version\":\"2\",\"game_version\":\"0.7.12\",\"requires\":[\"keep_core\"]}");
+            Write(addon,"mod.json","{\"id\":\"keep_addon\",\"name\":\"Addon\",\"version\":\"2\",\"game_version\":\"0.7.13\",\"requires\":[\"keep_core\"]}");
             Add(producer,"keep_core","1","Core");
             var package=Blob(producer.Host(false,true));
             var receiver=Profile(run,"KeepGuest","\"my_other_mod\"");
@@ -189,7 +189,7 @@ namespace WingSync {
             // TSF packs are multiplayer-relevant even if they contain no data/ JSON.
             var tsfGuest=Profile(run,"SwitchTsfGuest","\"keep_machine\"");
             var machine=Child(tsfGuest.Dir,"Machine");
-            Write(machine,"mod.json","{\"id\":\"keep_machine\",\"version\":\"1\",\"name\":\"Keep machine\",\"game_version\":\"0.7.12\"}");
+            Write(machine,"mod.json","{\"id\":\"keep_machine\",\"version\":\"1\",\"name\":\"Keep machine\",\"game_version\":\"0.7.13\"}");
             Write(Child(Child(machine,"tsf"),"keep_machine"),"tsf.json","{\"id\":\"keep_machine\"}");
             var bare=tsfGuest.Compare(new Catalog{mods=new Item[0]});
             Test(bare.startup.SequenceEqual(new[]{"keep_machine"}) && bare.journal.after.Active.Length==0 && bare.details.Any(x=>x.Contains("Temporarily disable")&&x.Contains("keep_machine")),"unwanted installed TSF is disabled rather than retained as cosmetics");
@@ -250,7 +250,7 @@ namespace WingSync {
                 foreach(var syntheticHost in new[]{a,b}) {
                     string ver=syntheticHost==a?"2":"3";
                     string mod=Add(syntheticHost,"local_layer",ver,"Host"+ver);
-                    Write(mod,"mod.json","{\"id\":\"local_layer\",\"version\":\""+ver+"\",\"name\":\"Host"+ver+"\",\"game_version\":\"0.7.12\"}");
+                    Write(mod,"mod.json","{\"id\":\"local_layer\",\"version\":\""+ver+"\",\"name\":\"Host"+ver+"\",\"game_version\":\"0.7.13\"}");
                 }
                 var l1=new TcpListener(IPAddress.Loopback,Transfer.Port);
                 var l2=new TcpListener(IPAddress.Parse("127.0.0.2"),Transfer.Port);
@@ -425,14 +425,17 @@ namespace WingSync {
                 string result=Setup.Change(ini,script,true);
                 Test(result==Setup.Change(result,script,true) && Setup.Change(result,script,false)==ini,"installer idempotence and removal");
             }
-            var compatible=Profile(run,"Version0712","\"native\"");
+            var compatible=Profile(run,"Version0713","\"native\"");
             var native=Add(compatible,"native","1","Native");
-            Write(native,"mod.json","{\"id\":\"native\",\"version\":\"1\",\"name\":\"Native\",\"game_version\":\"0.7.12\"}");
-            Test(compatible.Host(false,true).game=="0.7.12","manifest and data mod target 0.7.12");
+            Write(native,"mod.json","{\"id\":\"native\",\"version\":\"1\",\"name\":\"Native\",\"game_version\":\"0.7.13\"}");
+            Test(compatible.Host(false,true).game=="0.7.13","manifest and data mod target 0.7.13");
             Write(native,"mod.json","{\"id\":\"native\",\"version\":\"1\",\"name\":\"Native\",\"game_version\":\"0.7.9\"}");
             Reject(()=>compatible.Host(false,true),"older exact patch version blocked");
-            Test(new Catalog{mods=new Item[0]}.game=="0.7.12","catalog defaults to 0.7.12");
+            Write(native,"mod.json","{\"id\":\"native\",\"version\":\"1\",\"name\":\"Native\",\"game_version\":\"0.7.12\"}");
+            Reject(()=>compatible.Host(false,true),"0.7.12 exact-patch mod cannot be silently relabeled");
+            Test(new Catalog{mods=new Item[0]}.game=="0.7.13","catalog defaults to 0.7.13");
             Reject(()=>new Catalog{game="0.7.9",mods=new Item[0]}.Validate(),"cross-version manifest blocked");
+            Reject(()=>new Catalog{game="0.7.12",mods=new Item[0]}.Validate(),"0.7.12 peer rejected by 0.7.13 catalog version guard");
             string oldAppData=Environment.GetEnvironmentVariable("APPDATA");
             try {
                 string profile=Child(run,"IsolatedAppData");
@@ -469,7 +472,7 @@ namespace WingSync {
             // Exception text and paths must never be written to shareable support logs.
             diagnosticError.Invoke(diagnostic,new object[]{new EndOfStreamException("198.51.100.1:37655 password=secret C:\\Private\\Player")});
             var report=File.ReadAllText(Path.Combine(diagnosticRoot,"diagnostics.log"));
-            Test(report.Contains("transfer_incomplete") && report.Contains("ndiv=0.7.12") && report.Contains("wing="+Check.WingVersion+" ")
+            Test(report.Contains("transfer_incomplete") && report.Contains("ndiv=0.7.13") && report.Contains("wing="+Check.WingVersion+" ")
                 && !report.Contains("198.51.100.1") && !report.Contains("secret") && !report.Contains("Private"),
                 "diagnostics records safe error codes without raw input");
             for(int i=0;i<1400;i++) diagnosis.Invoke(diagnostic,new object[]{new Item{id=new string('a',96),size=8192}});
@@ -479,7 +482,7 @@ namespace WingSync {
                 "support logs rotate at 128 KiB and retain safe package details");
             var patchHost=Profile(run,"PatchHost","\"native_patch\"");
             var patchDir=Child(patchHost.Dir,"NativePatch");
-            Write(patchDir,"mod.json","{\"id\":\"native_patch\",\"version\":\"1\",\"game_version\":\"0.7.12\"}");
+            Write(patchDir,"mod.json","{\"id\":\"native_patch\",\"version\":\"1\",\"game_version\":\"0.7.13\"}");
             Write(Child(Child(Child(patchDir,"patches"),"native_patch"),"data"),"player_callsigns.json","{}");
             var patchCat=patchHost.Host(false,true);
             Test(patchCat.mods.Length==1 && patchCat.mods[0].size>0,"native namespaced JSON patch is transferable");

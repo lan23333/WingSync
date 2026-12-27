@@ -1,5 +1,7 @@
 # NDIV 0.7.12 native resource compatibility (local release candidate)
 
+**Historical results for NDIV 0.7.12 only.** Wing Sync v0.4.7-preview targets 0.7.13. The same closed resource rules and hash checks remain in place, but the helper rejects exact 0.7.12 mod manifests rather than relabeling them. The 0.7.12 native-data port has not been revalidated as a 0.7.13 package. These counts are not a current-version guarantee.
+
 Wing Sync compares packages by canonical content, not ZIP timestamps. Many ordinary JSON and self-contained TSF Builder GLB packages already work. This change adds a **closed list of reviewed builds**; it is not a general Godot resource loader, or blanket approval for an author's future builds. Install the same candidate helper on both sides and restart for newly supported content. Nothing in this repository contains Xinba/game asset payloads.
 
 | Tested set | Recognized as relevant to sync | Transferable | Must match locally |

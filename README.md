@@ -4,11 +4,11 @@
 
 An unofficial in-game mod manager for **Never Die in Vain (NDIV)**. Click **WING SYNC** in the upper-left of the title/main menu or lower-right of offline room selection (or press **F9**) to manage session mods, or review the host's load order and missing files before joining.
 
-**Choose the build that matches the game:** use the existing stable **v0.2.0** build for **NDIV 0.7.9-alpha** and **Wing Sync v0.4.6-preview** for **NDIV 0.7.12-alpha**. This preview is not a stable upgrade for 0.7.9.
+**Choose the build that matches the game:** use the existing stable **v0.2.0** build for **NDIV 0.7.9-alpha** and **Wing Sync v0.4.6-preview** for **NDIV 0.7.12-alpha**, and **Wing Sync v0.4.7-preview** for **NDIV 0.7.13-alpha**. Do not mix game versions or use a preview as an upgrade for 0.7.9.
 
 ## Install or try it once
 
-1. On a fresh installation, run NDIV once and save game settings so its settings.cfg exists. Close NDIV. Download the **Windows x64 ZIP** matching your game version from [Releases](https://github.com/lan23333/WingSync/releases). For 0.7.12-alpha, the file is **WingSync-v0.4.6-preview-win-x64.zip**. The source archive requires a build.
+1. On a fresh installation, run NDIV once and save game settings so its settings.cfg exists. Close NDIV. Download the **Windows x64 ZIP** matching your game version from [Releases](https://github.com/lan23333/WingSync/releases). For 0.7.13-alpha, the file is **WingSync-v0.4.7-preview-win-x64.zip**. For 0.7.12-alpha keep v0.4.6-preview. The source archive requires a build.
 2. Extract the single `ModSync` folder beside `NDIV.exe`. Keep its name. Windows x64 with .NET Framework 4.8 or later is recommended. No separate Godot installation is needed.
 3. Choose how to start.
 
@@ -34,7 +34,7 @@ Actual native 0.7.12-alpha menu captures from the final visible-launcher test. A
 
 Wing Sync no longer claims **F8**, avoiding the main-menu hotkey conflict with ResearchTree. Choose the shortcut using **Menu key** in the Wing Sync window: F9, F10, Ctrl+F9, Ctrl+F10, Ctrl+Shift+F9 or Ctrl+Shift+F10. Your choice is saved locally in the Game/ModSync/Data/menu-shortcut.txt preference and takes effect immediately, including in the Keep window. Delete that preference with NDIV closed to reset to F9. The bindings require exact modifiers and ignore repeated key presses; Escape still closes the window.
 
-The 0.4.6 preview keeps Wing Sync in the blue-gray and amber NDIV interface. Keep downloads now stays inside the game, with a scrollable verified cache list, native folder chooser and explicit review. No standalone Keep window is needed.
+The 0.4.7 preview keeps Wing Sync in the blue-gray and amber NDIV interface. Keep downloads now stays inside the game, with a scrollable verified cache list, native folder chooser and explicit review. No standalone Keep window is needed.
 
 At the offline main menu, click **WING SYNC** (or press the **F9** default shortcut) and choose **Load** or **Unload**. Use **Up** and **Down** to change priority. Hover over a conflict warning to see which file wins. **Reset session** restores the startup selection. Use the built-in MODS page for mods already active at startup.
 
@@ -42,7 +42,7 @@ Live loading supports JSON-only callsigns, guns, shields and custom mission data
 
 ## Sync with friends
 
-For 0.7.12, install **v0.4.6-preview on both PCs** for the same resource rules. The direct wire protocol did not change from the 0.7.12 v0.3.0 candidate; mixed helper builds are not supported because older clients will reject newly eligible resource packs. The 0.7.9 builds target a separate game version and must not be mixed in.
+For 0.7.13, install **v0.4.7-preview on both PCs**. The direct wire protocol is unchanged, but catalogs for other exact game versions are rejected. Exact 0.7.12 mod manifests remain incompatible: Wing Sync never rewrites or silently relabels them. Install packages that explicitly target 0.7.13 or its supported 0.7 family. The 0.7.12 and 0.7.9 builds must not be mixed in.
 
 **Host** — Open **WING SYNC → Host sharing**, enable sharing and select the mod IDs you have permission to distribute. Save and host normally. Active data mods are listed, along with approved TSF Builder mods. Players must supply matching copies of local-only entries, including the game's bundled examples.
 
@@ -58,7 +58,7 @@ The preview shows names, IDs, versions, package sizes, load order, replacements,
 
 Supported JSON additions can load live. New **[TSF]** machine packs, native research trees, namespaced JSON patches and changes to startup mods can trigger one automatic restart. NDIV's loading screen will appear. A restart in **Sync Mod** mode returns you to the menu. **Sync & Join** retries the original direct connection. A host without the service falls back to regular joining only when you choose **JOIN**. Relay connections skip synchronization.
 
-TSF Builder mods must contain paired `tsf/<id>/tsf.json` and `tsf/<id>/<id>.glb` files with embedded model resources. A closed list of reviewed 0.7.12 resource packs can also sync. Of the author's full Xinba v4.1.6 set, 49 of 62 relevant archives transfer and 13 must match locally. In the separate native-data port, all 60 selected archives transfer. See [native resource compatibility](docs/native-asset-support.md) for the exact distinction; companion scripts and global caches are not distributed. Direct transfers are limited to 128 mods, 256 MiB compressed and 512 MiB expanded, with at most 8,192 entries per archive. These separate budgets prevent unbounded decompression and very large overlays from blocking the game.
+TSF Builder mods must contain paired `tsf/<id>/tsf.json` and `tsf/<id>/<id>.glb` files with embedded model resources. The closed reviewed resource rules originated with 0.7.12; packages must still pass the current game-version check and exact fingerprints. The following counts are historical 0.7.12 results, not a 0.7.13 compatibility promise. Of the author's full Xinba v4.1.6 set, 49 of 62 relevant archives transfer and 13 must match locally. In the separate native-data port, all 60 selected archives transfer. See [native resource compatibility](docs/native-asset-support.md) for the exact distinction; companion scripts and global caches are not distributed. Direct transfers are limited to 128 mods, 256 MiB compressed and 512 MiB expanded, with at most 8,192 entries per archive. These separate budgets prevent unbounded decompression and very large overlays from blocking the game.
 
 **Network and trust.** Share only with trusted players. The host service listens on IPv4 TCP 17779 while hosting. This separate channel is unencrypted and unauthenticated. Anyone who can reach the port can read the list and fetch approved files, even when the room has a password. Use a private network or restrict access to friends. The helper does not configure routers or firewalls. Content hashes detect differences but cannot authenticate a host. Room passwords stay out of the mod packages. An automatic restart passes the original join request to local child processes through their environment.
 
@@ -84,7 +84,7 @@ Select explicitly, then review the mod IDs, versions, destination, and any missi
 - **Add to Manager store:** choose the **Mods folder** configured in [NDIV Mod Manager](https://github.com/Moistbobo/ndiv-mod-manager), usually `store` beside its executable. This is **not** the game's `mods` folder. Refresh or reopen the manager, then use its own profiles to deploy, disable, or delete the mod. Enable the mod/dependencies in NDIV's MODS menu if needed. Do not install the same ID to both locations; the manager refuses to replace unmanaged files in the game directory.
 - **Export ZIPs:** save to a separate folder and drag the ZIPs into the manager to import them. This is useful if you don't know the configured store location.
 
-Community compatibility refers to the [v0.5.0 manager's ZIP import and separate store format](https://github.com/Moistbobo/ndiv-mod-manager/releases/tag/v0.5.0), not assurance that all its features work with NDIV 0.7.12. Game compatibility comes from the package's actual data, not the file name. Wing Sync does not copy or run the companion scripts or `override.cfg` some community packages need. Those components remain manual-only. A failed batch restores files it successfully published, provided they were not changed externally. If the process is forcibly interrupted, check the destination: each published ZIP is complete, but the entire list may not have been saved.
+Community compatibility refers to the [v0.5.0 manager's ZIP import and separate store format](https://github.com/Moistbobo/ndiv-mod-manager/releases/tag/v0.5.0), not assurance that all its features work with NDIV 0.7.13. Game compatibility comes from the package's actual data, not the file name. Wing Sync does not copy or run the companion scripts or `override.cfg` some community packages need. Those components remain manual-only. A failed batch restores files it successfully published, provided they were not changed externally. If the process is forcibly interrupted, check the destination: each published ZIP is complete, but the entire list may not have been saved.
 
 ## Build and checks
 
@@ -92,6 +92,8 @@ On Windows x64 run `Source\build.cmd` from the repository. It uses the .NET Fram
 
 For the isolated tests, run `Source\build.cmd tests "PATH_TO_EMPTY_TEST_FOLDER"`, then run `SyncTests.exe run` from that folder with NDIV closed. Fixtures remain in the chosen folder. An optional second argument points to a local game directory to check the example-mod exclusion.
 
-The preview is checked on an isolated 0.7.12-alpha (e88dd6f+) Windows game copy: real loopback download and progress, interrupted download, 601-file live apply and rollback, permanent ZIP retention, and restart for native model/research data. Automated coverage and hardware limits are in [native resource compatibility](docs/native-asset-support.md). Real two-PC multiplayer and the full author mod's companion extensions are not validated by these tests.
+**0.7.13 verification (980d9d9+):** on disposable Windows installations and profiles, 95 helper regressions and 15 room-switch transaction checks passed, including rejection of 0.7.12 exact manifests and peer catalogs. Native graphical launch/menu/room selector passed 45 checks, shortcuts 41, live room switches 15, and an actual three-start loopback restart/restore/review sequence passed 11 checks. Startup settings and original synthetic mod files were byte-identical after rollback. Tests did not involve a second PC, real remote rooms, combat, or third-party extension execution. See [0.7.13 verification](docs/compat-0713.md).
+
+The original 0.7.12 preview was checked on an isolated 0.7.12-alpha (e88dd6f+) Windows game copy: real loopback download and progress, interrupted download, 601-file live apply and rollback, permanent ZIP retention, and restart for native model/research data. Automated coverage and hardware limits are in [native resource compatibility](docs/native-asset-support.md). Real two-PC multiplayer and the full author mod's companion extensions are not validated by these tests.
 
 Wing Sync is an independent project. No game files are included. [NDIV Mod Manager](https://github.com/Moistbobo/ndiv-mod-manager) informed the conflict and load-order UI.
