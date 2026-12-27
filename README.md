@@ -22,6 +22,14 @@ An unofficial in-game mod manager for **Never Die in Vain (NDIV)**. Click **WING
 
 NDIV reports **CODE MOD** while Wing Sync is active. Its executable and base resource pack stay intact. The menu defaults to English. Use **简体中文** in the top right to switch languages without changing the game's language.
 
+## Screenshots
+
+Actual native 0.7.12-alpha menu captures from the final visible-launcher test. At the title/main menu the button is upper-left; in offline room selection it is lower-right. The empty server list has no real room addresses or players. The renderer warning is from the isolated game test, not Wing Sync.
+
+[![WING SYNC button on the main menu](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+
+[![WING SYNC button on the empty native room selector](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
+
 ## Use the menu (visible WING SYNC button; optional F9 shortcut)
 
 Wing Sync no longer claims **F8**, avoiding the main-menu hotkey conflict with ResearchTree. Choose the shortcut using **Menu key** in the Wing Sync window: F9, F10, Ctrl+F9, Ctrl+F10, Ctrl+Shift+F9 or Ctrl+Shift+F10. Your choice is saved locally in the Game/ModSync/Data/menu-shortcut.txt preference and takes effect immediately, including in the Keep window. Delete that preference with NDIV closed to reset to F9. The bindings require exact modifiers and ignore repeated key presses; Escape still closes the window.

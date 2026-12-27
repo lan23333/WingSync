@@ -6,6 +6,14 @@
 
 这是 **Never Die in Vain (NDIV)** 的非官方游戏内 MOD 工具。**0.7.9-alpha** 继续使用原稳定版 **v0.2.0**；**0.7.12-alpha** 使用 **Wing Sync v0.4.6-preview**。预览版不是给 0.7.9 用的更新。标题/主菜单左上角或离线房间选择界面右下角点击 **WING SYNC**（也可按默认快捷键 **F9**），可在右上角切换简体中文。
 
+## 游戏内截图
+
+0.7.12-alpha 原生界面实际测试截图。主菜单左上角、离线房间选择右下角分别显示 WING SYNC 按钮。空房间列表没有玩家或地址。图中渲染器提示来自独立测试环境，并非 Wing Sync 错误。
+
+[![主菜单入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/main-menu.png)
+
+[![离线房间选择入口](https://raw.githubusercontent.com/lan23333/WingSync/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)](https://github.com/lan23333/WingSync/blob/v0.4.6-preview/docs/screenshots/v0.4.6/room-selection.png)
+
 ## 安装与卸载
 
 关闭游戏，从 Releases 下载 Windows x64 安装包，将其中唯一的 `ModSync` 文件夹解压到 `NDIV.exe` 旁边。不要改名，也不要放进 `mods`。建议使用 Windows x64 和 .NET Framework 4.8 或更新版本，无需另装 Godot。
