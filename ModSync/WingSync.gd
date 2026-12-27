@@ -768,11 +768,16 @@ func _confirm_recovery():
 
 func _active_ids(entries: Array) -> String:
     var ids := PackedStringArray()
+    # Match the helper's Mods.Inspect data / NativePatch / TSF classification.
+    # Cosmetic-only IDs must not participate in the strict startup comparison.
+    var tsf_path:=RegEx.new()
+    tsf_path.compile("^tsf/[a-z0-9_]{1,96}/tsf[.]json$")
     for m in entries:
         if not m is Dictionary: return "unsupported"
         for path in mods.files_of(m):
             var relative:=str(path).trim_prefix("res://")
-            if relative.begins_with("data/") or (relative.begins_with("patches/"+str(m.id)+"/data/") and relative.ends_with(".json")) or (relative.begins_with("tsf/") and relative.ends_with("/tsf.json")):
+            if relative.ends_with("/"): continue
+            if relative.to_lower().begins_with("data/") or (relative.begins_with("patches/"+str(m.id)+"/data/") and relative.ends_with(".json")) or tsf_path.search(relative)!=null:
                 ids.append(str(m.id))
                 break
     return "ids:"+",".join(ids)

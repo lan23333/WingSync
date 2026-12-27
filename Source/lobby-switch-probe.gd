@@ -33,6 +33,11 @@ func run():
         get_tree().quit(1)
         return
     wing.original=capture
+    if OS.get_environment("WING_FINAL_LOBBY_TEST")=="1":
+        var cosmetic:=false
+        for mod in wing.mods.active:
+            if mod.id=="cosmetic_only": cosmetic=true
+        check(cosmetic and wing._active_ids(wing.mods.active)=="ids:" and wing._check_startup(),"independent cosmetic remains active but excluded from strict startup ids")
     var local=wing.live.read_layer(wing.mods.dir.path_join("local-layer"),"local_layer")
     var host=wing.live.read_layer(wing.mods.dir.path_join("host-layer"),"host_layer")
     if local.is_empty() or host.is_empty():
@@ -64,6 +69,23 @@ func run():
     check(calls==before and wing.live.layers[0].meta.id=="host_layer","rapid B during unresolved native A attempt is blocked")
     wing.joined_at=Time.get_ticks_msec()-9000
     wing._restore_layers()
+    # A matching prepared destination still uses the original native join.
+    wing.saved_layers=[local]
+    check(wing.live.apply([host]),"prepared matching A layer applied")
+    wing.prepared=["room-a.invalid",18000]
+    before=calls
+    wing._before_join("room-a.invalid",18000,"","",0,null)
+    check(calls==before+1 and selected==["room-a.invalid",18000] and observed_layers==["host_layer"] and wing.prepared.is_empty(),"exact prepared host uses native join once")
+    wing.joined_at=Time.get_ticks_msec()-9000
+    # Deliberately invalid oversized prior stack makes the real LiveMods.restore fail before writes.
+    var oversized: Array=[]
+    for n in range(33): oversized.append(local)
+    wing.saved_layers=oversized
+    before=calls
+    wing._before_join("room-b.invalid",18001,"","",0,"relay-fixture")
+    check(calls==before and wing.restore_failed and wing.live.layers[0].meta.id=="host_layer","failed restoration refuses new host without discarding snapshot")
+    wing.saved_layers=[local]
+    check(wing._restore_layers() and not wing.restore_failed,"restoration can safely retry without stale state")
     # Restarted session must not delegate a new native join behind review.
     wing.resumed=true
     before=calls
